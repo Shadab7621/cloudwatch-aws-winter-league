@@ -1,4 +1,4 @@
-import { computeStats, percentile, validateDemoRequest, demoBucketName, isDemoBucket, visitorIp, utcDay, publicEvent } from '../lambda/api/logic';
+import { computeStats, percentile, validateDemoRequest, demoBucketName, isDemoBucket, visitorIp, utcDay, publicEvent, mineRows } from '../lambda/api/logic';
 
 describe('stats', () => {
   it('counts statuses and computes medians', () => {
@@ -40,13 +40,14 @@ describe('demo request validation', () => {
 });
 
 describe('visitor identity', () => {
-  it('uses the LAST X-Forwarded-For entry because a visitor can fake the first', () => {
-    expect(visitorIp({ 'x-forwarded-for': '1.2.3.4, 203.0.113.9' }, '10.0.0.1')).toBe('203.0.113.9');
-    expect(visitorIp({ 'x-forwarded-for': '203.0.113.9' }, '10.0.0.1')).toBe('203.0.113.9');
-  });
-  it('falls back to the connection address without the header', () => {
-    expect(visitorIp({}, '198.51.100.7')).toBe('198.51.100.7');
+  it('uses the connection address for direct callers, ignoring a faked header', () => {
+    expect(visitorIp({ 'x-forwarded-for': '1.2.3.4' }, '198.51.100.7')).toBe('198.51.100.7');
     expect(visitorIp(undefined, undefined)).toBe('unknown');
+  });
+  it('behind CloudFront takes the viewer, second from the end, so a faked first entry changes nothing', () => {
+    expect(visitorIp({ 'x-forwarded-for': '9.9.9.9, 203.0.113.9, 130.176.0.1' }, '130.176.0.1', true)).toBe('203.0.113.9');
+    expect(visitorIp({ 'x-forwarded-for': '203.0.113.9, 130.176.0.1' }, '130.176.0.1', true)).toBe('203.0.113.9');
+    expect(visitorIp({}, '130.176.0.1', true)).toBe('130.176.0.1');
   });
   it('formats the UTC day', () => {
     expect(utcDay(Date.parse('2026-12-20T23:59:59Z'))).toBe('2026-12-20');
@@ -59,5 +60,22 @@ describe('public event shape', () => {
     expect(e).toMatchObject({ time: '2026-12-15T11:53:20.1Z', status: 'FIXED', before: 'tcp 22 from 0.0.0.0/0', demo: true });
     expect(e).not.toHaveProperty('ttl');
     expect(e).not.toHaveProperty('pk');
+  });
+});
+
+describe('tracking one resource', () => {
+  const rows = [
+    { sk: '2026-12-15T10:02:00.000Z#b', status: 'FIXED', resourceId: 'cloudwatch-demo-us-east-1-aa11' },
+    { sk: '2026-12-15T10:01:00.000Z#a', status: 'DETECTED', resourceId: 'cloudwatch-demo-us-east-1-aa11' },
+    { sk: '2026-12-15T10:01:30.000Z#c', status: 'DETECTED', resourceId: 'other-bucket-1' },
+  ];
+  it('returns only that resource, oldest first', () => {
+    const m = mineRows(rows, 'cloudwatch-demo-us-east-1-aa11')!;
+    expect(m.map((r) => r.status)).toEqual(['DETECTED', 'FIXED']);
+  });
+  it('ignores missing or malformed ids', () => {
+    expect(mineRows(rows, undefined)).toBeUndefined();
+    expect(mineRows(rows, 'a b; drop')).toBeUndefined();
+    expect(mineRows(rows, 'x')).toBeUndefined();
   });
 });

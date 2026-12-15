@@ -71,10 +71,17 @@ export function validateDemoRequest(body: any, allowedRegions: string[]): { ok: 
  * X-Forwarded-For, so the last entry cannot be faked by the visitor (the first can). Without the
  * header (a direct call) fall back to the address API Gateway saw.
  */
-export function visitorIp(headers: Record<string, string | undefined> | undefined, sourceIp: string | undefined): string {
-  const xff = headers?.['x-forwarded-for'];
-  const parts = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return parts.length ? parts[parts.length - 1] : (sourceIp ?? 'unknown');
+export function visitorIp(
+  headers: Record<string, string | undefined> | undefined,
+  sourceIp: string | undefined,
+  viaCloudFront = false,
+): string {
+  // Direct callers: the connection address is the only value they cannot fake.
+  if (!viaCloudFront) return sourceIp ?? 'unknown';
+  // Behind CloudFront the list is "whatever the client sent, viewer, CloudFront edge" because CloudFront appends
+  // the viewer and API Gateway appends the edge. The viewer is therefore second from the end.
+  const parts = (headers?.['x-forwarded-for'] ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  return parts.length >= 2 ? parts[parts.length - 2] : (sourceIp ?? 'unknown');
 }
 
 export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -109,4 +116,10 @@ export function demoBucketName(region: string, rand: string): string {
 }
 export function isDemoBucket(name: string): boolean {
   return name.startsWith(DEMO_BUCKET_PREFIX);
+}
+
+/** Rows for one tracked resource, oldest first. Returns undefined when the id is missing or malformed. */
+export function mineRows(rows: any[], wanted?: string) {
+  if (!wanted || !/^[A-Za-z0-9._-]{3,80}$/.test(wanted)) return undefined;
+  return rows.filter((r) => r.resourceId === wanted).map(publicEvent).reverse();
 }

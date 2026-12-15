@@ -16,6 +16,8 @@ import { SPOKE_REGIONS } from './config';
 export interface ApiStackProps extends cdk.StackProps {
   auditTable: dynamodb.ITable;
   dlq: sqs.IQueue;
+  /** Shared secret that CloudFront adds as x-cw-origin; only then is X-Forwarded-For trusted. */
+  originToken: string;
 }
 
 /** Public read API for the dashboard plus the guarded demo button, and the cleanup job for demo resources. */
@@ -46,6 +48,7 @@ export class ApiStack extends cdk.Stack {
         VISITOR_DAILY_LIMIT: '8',
         COOLDOWN_SECONDS: '10',
         VISITOR_COOLDOWN_SECONDS: '60',
+        ORIGIN_TOKEN: props.originToken,
         VISITOR_SALT: cdk.Names.uniqueId(this),
         REGIONS: SPOKE_REGIONS.join(','),
       },

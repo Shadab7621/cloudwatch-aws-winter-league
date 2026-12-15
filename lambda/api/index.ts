@@ -4,12 +4,13 @@ import { S3Client, CreateBucketCommand, PutBucketTaggingCommand, DeletePublicAcc
 import { EC2Client, DescribeVpcsCommand, CreateSecurityGroupCommand, AuthorizeSecurityGroupIngressCommand } from '@aws-sdk/client-ec2';
 import { SQSClient, GetQueueAttributesCommand } from '@aws-sdk/client-sqs';
 import { randomBytes, createHash } from 'node:crypto';
-import { computeStats, validateDemoRequest, demoBucketName, visitorIp, utcDay, publicEvent, DEMO_TAG_KEY, DEMO_TAG_VALUE, type AuditRow } from './logic';
+import { computeStats, validateDemoRequest, demoBucketName, visitorIp, utcDay, publicEvent, mineRows, DEMO_TAG_KEY, DEMO_TAG_VALUE, type AuditRow } from './logic';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const sqs = new SQSClient({});
 const TABLE = process.env.TABLE_NAME!;
 const DLQ_URL = process.env.DLQ_URL;
+const ORIGIN_TOKEN = process.env.ORIGIN_TOKEN;
 const TOTAL_LIMIT = Number(process.env.DEMO_TOTAL_LIMIT ?? '250');
 const DAILY_LIMIT = Number(process.env.DEMO_DAILY_LIMIT ?? '40');
 const VISITOR_DAILY_LIMIT = Number(process.env.VISITOR_DAILY_LIMIT ?? '8');
@@ -70,8 +71,13 @@ export const handler = async (event: any) => {
     if (route === 'GET /api/dashboard') {
       const now = Date.now();
       const [rows, demo, dlq] = await Promise.all([recentRows(500), demoState(now), dlqDepth()]);
+      // ?resource=<id> returns just that resource's rows (oldest first) so a visitor's own incident
+      // is tracked even when the shared timeline is busy. Only a plain id shape is accepted.
+      const wanted = event.queryStringParameters?.resource;
+      const mine = mineRows(rows, wanted);
       return json(200, {
         events: rows.slice(0, EVENTS_SHOWN).map(publicEvent),
+        ...(mine ? { mine } : {}),
         stats: { ...computeStats(rows), dlqDepth: dlq },
         demo,
         generatedAt: new Date(now).toISOString(),
@@ -103,7 +109,8 @@ async function createViolation(event: any) {
   if (state.totalUsed >= TOTAL_LIMIT) return json(429, { error: 'The demo has reached its overall limit.', reason: 'quota' });
   if (state.dayUsed >= DAILY_LIMIT) return json(429, { error: `Today's demo allowance of ${DAILY_LIMIT} violations is used up. It resets at midnight UTC.`, reason: 'daily' });
 
-  const ip = visitorIp(event.headers, event.requestContext?.http?.sourceIp);
+  const viaCf = !!ORIGIN_TOKEN && event.headers?.['x-cw-origin'] === ORIGIN_TOKEN;
+  const ip = visitorIp(event.headers, event.requestContext?.http?.sourceIp, viaCf);
   const visitor = createHash('sha256').update(`${SALT}:${ip}`).digest('hex').slice(0, 16); // the address itself is never stored
   const day = utcDay(now);
   const keys = counterKeys(day, visitor);

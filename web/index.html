@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWatch · multi-region AWS governance engine</title>
+<meta name="description" content="CloudWatch finds risky changes to S3 buckets and security groups across AWS regions, reverts them automatically and records every step. Trigger a safe test violation and watch it get fixed.">
+<meta name="theme-color" content="#faf9f5">
+<meta property="og:title" content="CloudWatch · cloud drift, fixed while you watch">
+<meta property="og:description" content="A multi-region AWS governance engine with a live demo. Break something, watch it heal.">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="CloudWatch, back to top"><span class="brand-mark" aria-hidden="true"></span><span data-brand>CloudWatch</span></a>
+    <nav aria-label="Sections" class="nav-links">
+      <a href="#live">Live demo</a>
+      <a href="#audit">Audit trail</a>
+      <a href="#how">How it works</a>
+      <a href="#guardrails">Guardrails</a>
+    </nav>
+    <p class="live-pill" id="live-pill" role="status" aria-live="polite"><span class="pulse" aria-hidden="true"></span><span id="live-text">Connecting…</span></p>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <h1 class="enter">Cloud drift, fixed while you watch.</h1>
+      <p class="lede enter">Risky changes to S3 buckets and security groups are found, reverted and logged across three AWS regions. Break something below and watch it heal.</p>
+    </div>
+
+    <form class="launcher enter" id="launcher" novalidate>
+      <div class="launcher-row">
+        <label class="field"><span>Region</span>
+          <select id="f-region" name="region">
+            <option value="us-east-1">us-east-1 · N. Virginia</option>
+            <option value="eu-west-1">eu-west-1 · Ireland</option>
+          </select>
+        </label>
+        <label class="field"><span>Violation</span>
+          <select id="f-type" name="type">
+            <option value="s3-public">S3 bucket made public</option>
+            <option value="ssh-open">SSH open to the internet</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="f-exempt" name="exempt"><span>Mark as exempt, so it should be left alone</span></label>
+      <button class="btn" id="f-go" type="submit">Trigger a live violation</button>
+      <p class="hint" id="f-hint" role="status" aria-live="polite">Creates an empty test resource that is removed automatically within an hour.</p>
+    </form>
+  </div>
+</section>
+
+<section class="stage-band" id="live" aria-labelledby="live-title">
+  <div class="wrap">
+    <h2 id="live-title" class="sr-only">Live system</h2>
+    <div class="stage" id="stage" data-step="idle" data-region="none">
+      <div class="diagram-scroll">
+        <svg class="diagram" viewBox="0 0 1040 380" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
+          <title id="diagram-title">How CloudWatch handles a violation</title>
+          <desc id="diagram-desc">Two spoke regions each hold resources watched by AWS Config. Findings are forwarded to a central event bus in ap-south-1. A remediator reverts the change in the region where it happened and writes an audit record, which this page reads.</desc>
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
+            <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-rv"/></marker>
+          </defs>
+
+          <!-- us-east-1 -->
+          <g class="spoke" data-r="us">
+            <rect class="region" x="16" y="16" width="330" height="140" rx="12"/>
+            <text class="rl" x="330" y="38" text-anchor="end">us-east-1 · spoke</text>
+            <g class="node res" data-r="us"><rect x="32" y="48" width="130" height="76" rx="8"/>
+              <text class="t" x="97" y="80" text-anchor="middle">Resource</text>
+              <text class="s" x="97" y="98" text-anchor="middle">S3 bucket or</text>
+              <text class="s" x="97" y="112" text-anchor="middle">security group</text></g>
+            <g class="node cfg" data-r="us"><rect x="184" y="48" width="146" height="76" rx="8"/>
+              <text class="t" x="257" y="80" text-anchor="middle">AWS Config</text>
+              <text class="s" x="257" y="98" text-anchor="middle">2 rules, checks in</text>
+              <text class="s" x="257" y="112" text-anchor="middle">2 to 3 minutes</text></g>
+            <line class="ln" x1="162" y1="86" x2="182" y2="86" marker-end="url(#ah)"/>
+            <g class="badge-skip" data-r="us"><rect x="40" y="26" width="86" height="20" rx="10"/><text x="83" y="40" text-anchor="middle">exempt</text></g>
+          </g>
+
+          <!-- eu-west-1 -->
+          <g class="spoke" data-r="eu">
+            <rect class="region" x="16" y="224" width="330" height="140" rx="12"/>
+            <text class="rl" x="330" y="246" text-anchor="end">eu-west-1 · spoke</text>
+            <g class="node res" data-r="eu"><rect x="32" y="256" width="130" height="76" rx="8"/>
+              <text class="t" x="97" y="288" text-anchor="middle">Resource</text>
+              <text class="s" x="97" y="306" text-anchor="middle">S3 bucket or</text>
+              <text class="s" x="97" y="320" text-anchor="middle">security group</text></g>
+            <g class="node cfg" data-r="eu"><rect x="184" y="256" width="146" height="76" rx="8"/>
+              <text class="t" x="257" y="288" text-anchor="middle">AWS Config</text>
+              <text class="s" x="257" y="306" text-anchor="middle">2 rules, checks in</text>
+              <text class="s" x="257" y="320" text-anchor="middle">2 to 3 minutes</text></g>
+            <line class="ln" x1="162" y1="294" x2="182" y2="294" marker-end="url(#ah)"/>
+            <g class="badge-skip" data-r="eu"><rect x="40" y="234" width="86" height="20" rx="10"/><text x="83" y="248" text-anchor="middle">exempt</text></g>
+          </g>
+
+          <!-- revert pill between the spokes -->
+          <g class="pill"><rect x="60" y="168" width="210" height="44" rx="22"/><text x="165" y="194" text-anchor="middle">Reverted to compliant</text></g>
+          <line class="rvl rv-us" x1="100" y1="168" x2="100" y2="126" marker-end="url(#ahr)"/>
+          <line class="rvl rv-eu" x1="100" y1="212" x2="100" y2="254" marker-end="url(#ahr)"/>
+
+          <!-- hub -->
+          <rect class="region hub" x="400" y="16" width="420" height="348" rx="12"/>
+          <text class="rl" x="416" y="38">ap-south-1 · hub</text>
+          <g class="node bus"><rect x="450" y="56" width="360" height="64" rx="8"/>
+            <text class="t" x="630" y="84" text-anchor="middle">Central event bus</text>
+            <text class="s" x="630" y="102" text-anchor="middle">one place for events from every region</text></g>
+          <g class="node rem"><rect x="450" y="158" width="360" height="64" rx="8"/>
+            <text class="t" x="630" y="186" text-anchor="middle">Remediator</text>
+            <text class="s" x="630" y="204" text-anchor="middle">reverts the change in the region it came from</text></g>
+          <g class="node audit"><rect x="450" y="260" width="360" height="64" rx="8"/>
+            <text class="t" x="630" y="288" text-anchor="middle">Audit trail</text>
+            <text class="s" x="630" y="306" text-anchor="middle">every detection, fix and check, with timings</text></g>
+          <line class="ln" x1="630" y1="120" x2="630" y2="156" marker-end="url(#ah)"/>
+          <line class="ln" x1="630" y1="222" x2="630" y2="258" marker-end="url(#ah)"/>
+
+          <!-- forward lines spoke -> hub -->
+          <path class="ln fwd" data-r="us" d="M330 86 L366 86 L366 76 L448 76" marker-end="url(#ah)" pathLength="1"/>
+          <path class="ln fwd" data-r="eu" d="M330 294 L388 294 L388 100 L448 100" marker-end="url(#ah)" pathLength="1"/>
+          <!-- revert path remediator -> pill, with a hop over the eu forward line -->
+          <path class="rvl rv-main" d="M448 190 L396 190 A8 8 0 0 0 380 190 L272 190" marker-end="url(#ahr)"/>
+
+          <!-- this page -->
+          <g class="node page"><rect x="870" y="260" width="154" height="64" rx="8"/>
+            <text class="t" x="947" y="288" text-anchor="middle">This page</text>
+            <text class="s" x="947" y="306" text-anchor="middle">reads the audit trail</text></g>
+          <line class="ln" x1="810" y1="292" x2="868" y2="292" marker-end="url(#ah)"/>
+
+          <!-- legend -->
+          <line class="ln" x1="870" y1="44" x2="900" y2="44"/>
+          <text class="s" x="910" y="48">Events and reads</text>
+          <line class="rvl" x1="870" y1="68" x2="900" y2="68"/>
+          <text class="s" x="910" y="72">Automatic fix</text>
+
+          <!-- travelling dots (positions come from CSS offset-path) -->
+          <circle class="dot dot-fwd us" r="5"/><circle class="dot dot-fwd eu" r="5"/>
+          <circle class="dot dot-rv" r="5"/><circle class="dot dot-rv-us" r="5"/><circle class="dot dot-rv-eu" r="5"/>
+        </svg>
+      </div>
+
+      <div class="stage-foot">
+        <ol class="stepper" id="stepper" data-progress="0" aria-label="Progress of your violation">
+          <li data-s="created"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation created</span><span class="meta" data-meta="created">Waiting for your press</span></li>
+          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Detected by AWS Config</span><span class="meta" data-meta="detected">Usually 2 to 3 minutes</span></li>
+          <li data-s="fixed"><span class="mark" aria-hidden="true"></span><span class="lbl" data-lbl="fixed">Fixed automatically</span><span class="meta" data-meta="fixed">Takes seconds</span></li>
+          <li data-s="verified"><span class="mark" aria-hidden="true"></span><span class="lbl">Verified compliant</span><span class="meta" data-meta="verified">Config re-checks it</span></li>
+        </ol>
+        <div class="stage-side">
+          <p class="timer" aria-hidden="true"><span id="elapsed">0:00</span></p>
+          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection takes about two to three minutes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="numbers" aria-labelledby="numbers-title">
+  <div class="wrap">
+    <h2 id="numbers-title" class="sr-only">Numbers so far</h2>
+    <dl class="kpis" id="kpis">
+      <div class="kpi"><dt>Violations fixed</dt><dd data-kpi="fixed">—</dd></div>
+      <div class="kpi"><dt>Detected to fixed</dt><dd data-kpi="fix">—</dd><p class="kpi-sub">median</p></div>
+      <div class="kpi"><dt>Button to fixed</dt><dd data-kpi="e2e">—</dd><p class="kpi-sub">median, mostly AWS Config</p></div>
+      <div class="kpi"><dt>Confirmed by Config</dt><dd data-kpi="verified">—</dd></div>
+      <div class="kpi"><dt>Demo presses left today</dt><dd data-kpi="left">—</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="regions" aria-labelledby="regions-title">
+  <div class="wrap">
+    <h2 id="regions-title">Three regions, one hub</h2>
+    <p class="section-lede">Both spokes watch the same two rules and send every finding to the hub in Mumbai, where the fix is decided.</p>
+    <div class="region-grid" id="region-grid">
+      <article class="rcard" data-region="ap-south-1">
+        <header><h3>ap-south-1</h3><p class="role">Hub · Mumbai</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
+        <p class="rbody">Event bus, remediator, audit trail and the API behind this page.</p>
+        <dl class="rstats"><div><dt>Dead-letter queue</dt><dd data-r-dlq>—</dd></div><div><dt>Remediator last ran</dt><dd data-r-last>—</dd></div></dl>
+      </article>
+      <article class="rcard" data-region="us-east-1">
+        <header><h3>us-east-1</h3><p class="role">Spoke · N. Virginia</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
+        <p class="rbody">Watches S3 public access and open SSH.</p>
+        <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
+      </article>
+      <article class="rcard" data-region="eu-west-1">
+        <header><h3>eu-west-1</h3><p class="role">Spoke · Ireland</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
+        <p class="rbody">Watches S3 public access and open SSH.</p>
+        <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="audit" id="audit" aria-labelledby="audit-title">
+  <div class="wrap">
+    <div class="audit-head">
+      <div>
+        <h2 id="audit-title">Audit trail</h2>
+        <p class="section-lede">Every violation from every visitor, newest first. Open one to see exactly what changed.</p>
+      </div>
+      <div class="chips" role="group" aria-label="Filter the audit trail">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="chip" type="button" data-filter="fixed" aria-pressed="false">Fixed</button>
+        <button class="chip" type="button" data-filter="skipped" aria-pressed="false">Left alone</button>
+        <button class="chip" type="button" data-filter="failed" aria-pressed="false">Failed</button>
+      </div>
+    </div>
+    <ol class="incidents" id="incidents" aria-live="off"></ol>
+    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within a few minutes.</p>
+    <p class="empty" id="incidents-none" hidden>No incidents match this filter.</p>
+  </div>
+</section>
+
+<section class="how" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <h2 id="how-title">How a violation is handled</h2>
+    <ol class="steps">
+      <li><b>A resource drifts</b>A person, a script or the demo button opens a security group to the world or makes a bucket public.</li>
+      <li><b>Config notices</b>AWS Config records the change and re-evaluates its rules. This is the slow step, usually two to three minutes.</li>
+      <li><b>The finding travels</b>Each spoke region forwards the result to one central event bus in ap-south-1.</li>
+      <li><b>The remediator decides</b>Resources tagged exempt are left alone. Everything else is fixed.</li>
+      <li><b>The change is reverted</b>The fix runs in the region where it happened: block public access, or revoke the open rule.</li>
+      <li><b>Every step is logged</b>Detected, fixed, skipped or failed, with timings, in a DynamoDB audit table.</li>
+      <li><b>Config checks again</b>When the resource is re-evaluated as compliant, the audit trail records the fix as verified.</li>
+      <li><b>This page shows it</b>The page asks one cached API for the audit trail every few seconds.</li>
+    </ol>
+
+    <h3 class="sub">What we learned building it</h3>
+    <div class="learned">
+      <article><h4>Blocking is detect, then revert</h4><p>One account has no AWS Organizations, so no service control policies. The engine cannot stop a change. It reverts it, usually within seconds of Config noticing.</p></article>
+      <article><h4>Config sets the pace</h4><p>The fix takes five to seven seconds. Detection takes two to three minutes because AWS Config evaluates after it records a change. We tried a faster path through CloudTrail events and it never fired, so it is not in the system.</p></article>
+      <article><h4>Rules we tested and dropped</h4><p>Default S3 encryption cannot be switched off any more, so that rule never fails. The common-ports rule only checks security groups that are attached to something. Another candidate runs on a schedule. Two rules that fail on demand remain.</p></article>
+    </div>
+  </div>
+</section>
+
+<section class="guard" id="guardrails" aria-labelledby="guard-title">
+  <div class="wrap">
+    <h2 id="guard-title">Guardrails</h2>
+    <p class="section-lede">A public button that creates cloud resources needs limits. These are in force.</p>
+    <ul class="guard-grid">
+      <li><b>Visitor limits</b>One press a minute and eight a day for each visitor, forty a day overall. Visitors are counted by a one-way hash, never by address.</li>
+      <li><b>Safe by design</b>The demo only creates empty buckets and unattached security groups named and tagged as demo resources. A cleanup job removes them.</li>
+      <li><b>Exempt tag</b>Anything tagged <code>cloudwatch-exempt</code> is detected but never changed, and the audit trail says so.</li>
+      <li><b>Cost and alarms</b>Serverless and billed per use, with a five dollar budget alert. Failed fixes land in a dead-letter queue and send an email alarm.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="cta" aria-labelledby="cta-title">
+  <div class="wrap">
+    <div class="cta-card">
+      <h2 id="cta-title">Break something. Watch it heal.</h2>
+      <p>Pick a region and a violation, then press the button. It takes about two to three minutes.</p>
+      <a class="btn btn-light" id="cta-go" href="#top">Go to the controls</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-in">
+    <div>
+      <p class="foot-brand"><span class="brand-mark" aria-hidden="true"></span><span data-brand>CloudWatch</span></p>
+      <p class="foot-line">A multi-region governance engine on AWS, built for the AWS Winter League 2026.</p>
+    </div>
+    <ul class="foot-links">
+      <li><span class="soon">Source code · coming soon</span></li>
+      <li><span class="soon">Builder Center article · coming soon</span></li>
+    </ul>
+    <p class="foot-fine">Runs on AWS Config, EventBridge, Lambda, DynamoDB, API Gateway, CloudFront, S3 and CDK. This is a student project and is not affiliated with Amazon CloudWatch.</p>
+  </div>
+</footer>
+</body>
+</html>
