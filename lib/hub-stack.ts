@@ -107,6 +107,14 @@ export class HubStack extends cdk.Stack {
       targets: [new targets.LambdaFunction(this.remediator, { deadLetterQueue: dlq, retryAttempts: 2 })],
     });
 
+    // The one-minute scanner in each spoke reports what it finds straight to the same remediator.
+    new events.Rule(this, 'RemediateOnScan', {
+      eventBus: this.bus,
+      description: 'CloudWatch: send scanner findings to the remediator',
+      eventPattern: { source: ['cloudwatch.scanner'], detailType: ['Scanner Finding'] },
+      targets: [new targets.LambdaFunction(this.remediator, { deadLetterQueue: dlq, retryAttempts: 2 })],
+    });
+
     new events.Rule(this, 'CaptureAll', {
       eventBus: this.bus,
       description: 'CloudWatch: capture every forwarded spoke event (test and audit aid)',

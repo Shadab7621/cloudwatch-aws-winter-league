@@ -6,12 +6,17 @@ import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as cr from 'aws-cdk-lib/custom-resources';
-import { HUB_BUS_NAME, hubBusArn } from './config';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as lambdaNode from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as path from 'node:path';
+import { HUB_BUS_NAME, HUB_REGION, hubBusArn } from './config';
 
 /**
  * Spoke region: detects risky changes two ways and forwards them to the hub bus.
- *  - Fast path: EventBridge matches CloudTrail management API calls (seconds).
- *  - Config path: AWS Config managed rules record compliance (minutes).
+ *  - Scanner: a small Lambda checks buckets and security groups every minute (under a minute to detect).
+ *  - Config path: AWS Config managed rules record compliance (1 to 3 minutes) and later confirm each fix.
+ * (An EventBridge-on-CloudTrail path was tried and never received events, see PROGRESS.md.)
  * Only S3 buckets and security groups are recorded, to keep Config cost low.
  */
 export class SpokeStack extends cdk.Stack {
@@ -138,8 +143,7 @@ export class SpokeStack extends cdk.Stack {
 
     // Every compliance change is forwarded (NON_COMPLIANT = violation found,
     // COMPLIANT = fix verified). The hub decides what to remediate.
-    // A CloudTrail "fast path" was tried on 15 Dec and never delivered events
-    // (see PROGRESS.md), so detection relies on Config, measured at about 90 s to 2.5 min.
+    // A CloudTrail "fast path" was tried on 15 Dec and never delivered events (see PROGRESS.md).
     new events.Rule(this, 'ForwardConfig', {
       description: `CloudWatch: forward Config compliance changes to ${HUB_BUS_NAME}`,
       eventPattern: {
@@ -147,6 +151,34 @@ export class SpokeStack extends cdk.Stack {
         detailType: ['Config Rules Compliance Change'],
       },
       targets: [toHub],
+    });
+
+    // ---- One-minute scanner ----
+    // Config reports a change 1 to 3 minutes late, and the CloudTrail event route never delivered, so a tiny
+    // Lambda looks at the live resources every minute and sends each finding to the hub's remediator.
+    const scanner = new lambdaNode.NodejsFunction(this, 'Scanner', {
+      entry: path.join(__dirname, '../lambda/scanner/index.ts'),
+      handler: 'handler',
+      description: 'CloudWatch: every minute, find public buckets and world-open SSH and report them to the hub',
+      runtime: lambda.Runtime.NODEJS_22_X,
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 256,
+      timeout: cdk.Duration.seconds(50),
+      logGroup: new logs.LogGroup(this, 'ScannerLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: cdk.RemovalPolicy.DESTROY }),
+      environment: { SCAN_REGION: this.region, HUB_REGION, HUB_BUS_ARN: hubBusArn },
+      bundling: { minify: true, sourceMap: false, target: 'node22' },
+    });
+    scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:ListAllMyBuckets'], resources: ['*'] }));
+    scanner.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['s3:GetBucketPublicAccessBlock'],
+      resources: ['arn:aws:s3:::*'],
+    }));
+    scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeSecurityGroups'], resources: ['*'] }));
+    scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [hubBusArn] }));
+    new events.Rule(this, 'ScanEveryMinute', {
+      description: 'CloudWatch: run the scanner every minute',
+      schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
+      targets: [new targets.LambdaFunction(scanner, { retryAttempts: 0 })],
     });
 
     cdk.Tags.of(this).add('project', 'cloudwatch');

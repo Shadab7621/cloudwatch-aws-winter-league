@@ -103,6 +103,7 @@ export function publicEvent(r: any) {
     e2eMs: r.e2eMs,
     verifyMs: r.verifyMs,
     demo: r.demo === true,
+    source: r.source,
   };
 }
 

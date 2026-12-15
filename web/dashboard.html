@@ -60,7 +60,7 @@
       <div class="diagram-scroll">
         <svg class="diagram" viewBox="0 0 1040 380" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
           <title id="diagram-title">How CloudWatch handles a violation</title>
-          <desc id="diagram-desc">Two spoke regions each hold resources watched by AWS Config. Findings are forwarded to a central event bus in ap-south-1. A remediator reverts the change in the region where it happened and writes an audit record, which this page reads.</desc>
+          <desc id="diagram-desc">Two spoke regions each hold resources watched by a one-minute scanner and by AWS Config. Findings are forwarded to a central event bus in ap-south-1. A remediator reverts the change in the region where it happened and writes an audit record, which this page reads.</desc>
           <defs>
             <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk"/></marker>
             <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="mk-rv"/></marker>
@@ -75,9 +75,9 @@
               <text class="s" x="97" y="98" text-anchor="middle">S3 bucket or</text>
               <text class="s" x="97" y="112" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="us"><rect x="184" y="48" width="146" height="76" rx="8"/>
-              <text class="t" x="257" y="80" text-anchor="middle">AWS Config</text>
-              <text class="s" x="257" y="98" text-anchor="middle">2 rules, checks in</text>
-              <text class="s" x="257" y="112" text-anchor="middle">1 to 3 minutes</text></g>
+              <text class="t" x="257" y="80" text-anchor="middle">Scanner + Config</text>
+              <text class="s" x="257" y="98" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="112" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="86" x2="182" y2="86" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="us"><rect x="40" y="26" width="86" height="20" rx="10"/><text x="83" y="40" text-anchor="middle">exempt</text></g>
           </g>
@@ -91,9 +91,9 @@
               <text class="s" x="97" y="306" text-anchor="middle">S3 bucket or</text>
               <text class="s" x="97" y="320" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="eu"><rect x="184" y="256" width="146" height="76" rx="8"/>
-              <text class="t" x="257" y="288" text-anchor="middle">AWS Config</text>
-              <text class="s" x="257" y="306" text-anchor="middle">2 rules, checks in</text>
-              <text class="s" x="257" y="320" text-anchor="middle">1 to 3 minutes</text></g>
+              <text class="t" x="257" y="288" text-anchor="middle">Scanner + Config</text>
+              <text class="s" x="257" y="306" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="320" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="294" x2="182" y2="294" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="eu"><rect x="40" y="234" width="86" height="20" rx="10"/><text x="83" y="248" text-anchor="middle">exempt</text></g>
           </g>
@@ -144,13 +144,13 @@
       <div class="stage-foot">
         <ol class="stepper" id="stepper" data-progress="0" aria-label="Progress of your violation">
           <li data-s="created"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation created</span><span class="meta" data-meta="created">Waiting for your press</span></li>
-          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Detected by AWS Config</span><span class="meta" data-meta="detected">Usually 1 to 3 minutes</span></li>
+          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation detected</span><span class="meta" data-meta="detected">Usually under a minute</span></li>
           <li data-s="fixed"><span class="mark" aria-hidden="true"></span><span class="lbl" data-lbl="fixed">Fixed automatically</span><span class="meta" data-meta="fixed">Takes seconds</span></li>
           <li data-s="verified"><span class="mark" aria-hidden="true"></span><span class="lbl">Verified compliant</span><span class="meta" data-meta="verified">Config re-checks it</span></li>
         </ol>
         <div class="stage-side">
           <p class="timer" aria-hidden="true"><span id="elapsed">0:00</span></p>
-          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection takes about one to three minutes.</p>
+          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection takes up to a minute.</p>
         </div>
       </div>
     </div>
@@ -162,7 +162,7 @@
     <dl class="kpis" id="kpis">
       <div class="kpi"><dt>Violations fixed</dt><dd data-kpi="fixed">—</dd></div>
       <div class="kpi"><dt>Detected to fixed</dt><dd data-kpi="fix">—</dd><p class="kpi-sub">median</p></div>
-      <div class="kpi"><dt>Button to fixed</dt><dd data-kpi="e2e">—</dd><p class="kpi-sub">median, mostly AWS Config</p></div>
+      <div class="kpi"><dt>Button to fixed</dt><dd data-kpi="e2e">—</dd><p class="kpi-sub">median</p></div>
       <div class="kpi"><dt>Confirmed by Config</dt><dd data-kpi="verified">—</dd></div>
       <div class="kpi"><dt>Demo presses left today</dt><dd data-kpi="left">—</dd></div>
     </dl>
@@ -206,7 +206,7 @@
       </div>
     </div>
     <ol class="incidents" id="incidents" aria-live="off"></ol>
-    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within a few minutes.</p>
+    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within a minute or two.</p>
     <p class="empty" id="incidents-none" hidden>No incidents match this filter.</p>
   </div>
 </section>

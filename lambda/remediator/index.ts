@@ -1,15 +1,16 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+﻿import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand, GetCommand, DeleteCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client, PutPublicAccessBlockCommand, GetPublicAccessBlockCommand, GetBucketTaggingCommand } from '@aws-sdk/client-s3';
 import { EC2Client, DescribeSecurityGroupsCommand, RevokeSecurityGroupIngressCommand } from '@aws-sdk/client-ec2';
 import { randomUUID } from 'node:crypto';
-import { parseComplianceEvent, portOffenders, describeOffenders, isExempt, latencyMs, type ComplianceEvent } from './logic';
+import { parseComplianceEvent, portOffenders, describeOffenders, isExempt, latencyMs, publicAccessGaps, type ComplianceEvent } from './logic';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const TABLE = process.env.TABLE_NAME!;
 const DRY_RUN = process.env.DRY_RUN === 'true';
 const TTL_SECONDS = 14 * 24 * 3600;
 const SEEN_TTL_SECONDS = 3600;
+const EXEMPT_MARK_MS = 3600 * 1000; // an exempt resource is reported as "left alone" once an hour, not every scan
 
 type Status = 'DETECTED' | 'FIXED' | 'FAILED' | 'SKIPPED' | 'VERIFIED';
 
@@ -27,6 +28,7 @@ async function audit(e: ComplianceEvent, status: Status, message: string, extra:
       resourceType: e.resourceType,
       resourceId: e.resourceId,
       rule: e.kind ?? e.ruleName,
+      source: e.source,
       annotation: e.annotation,
       recordedTime: e.recordedTime,
       ttl: Math.floor(now / 1000) + TTL_SECONDS,
@@ -46,6 +48,37 @@ async function alreadyHandled(e: ComplianceEvent): Promise<boolean> {
 async function markHandled(e: ComplianceEvent) {
   if (!e.eventId) return;
   await ddb.send(new PutCommand({ TableName: TABLE, Item: { pk: 'SEEN', sk: e.eventId, ttl: Math.floor(Date.now() / 1000) + SEEN_TTL_SECONDS } }));
+}
+
+/** Is the live resource tagged exempt right now? Any doubt means "no". */
+async function isExemptNow(e: ComplianceEvent): Promise<boolean> {
+  try {
+    if (e.kind === 's3-public') {
+      const tags = await new S3Client({ region: e.region }).send(new GetBucketTaggingCommand({ Bucket: e.resourceId })).then((r) => r.TagSet).catch(() => undefined);
+      return isExempt(tags);
+    }
+    if (e.kind === 'ssh-open') {
+      const r = await new EC2Client({ region: e.region }).send(new DescribeSecurityGroupsCommand({ GroupIds: [e.resourceId] }));
+      return isExempt(r.SecurityGroups?.[0]?.Tags);
+    }
+  } catch { /* unknown: treat as not exempt */ }
+  return false;
+}
+const exemptMarkKey = (e: ComplianceEvent) => ({ pk: 'EXEMPTMARK', sk: `${e.resourceId}#${e.kind}` });
+
+/** Read the live resource: is it already compliant? Any doubt means "no", so we go on and fix it. */
+async function compliantNow(e: ComplianceEvent): Promise<boolean> {
+  try {
+    if (e.kind === 's3-public') {
+      const r = await new S3Client({ region: e.region }).send(new GetPublicAccessBlockCommand({ Bucket: e.resourceId }));
+      return publicAccessGaps(r.PublicAccessBlockConfiguration).length === 0;
+    }
+    if (e.kind === 'ssh-open') {
+      const r = await new EC2Client({ region: e.region }).send(new DescribeSecurityGroupsCommand({ GroupIds: [e.resourceId] }));
+      return portOffenders((r.SecurityGroups?.[0]?.IpPermissions ?? []) as any, 22).length === 0;
+    }
+  } catch { /* unknown: treat as not compliant */ }
+  return false;
 }
 
 export const handler = async (event: unknown) => {
@@ -71,6 +104,22 @@ export const handler = async (event: unknown) => {
   }
   if (e.compliance !== 'NON_COMPLIANT') return { ignored: true };
 
+  // The scanner reports an exempt resource on every pass, and Config reports it again later.
+  // It is recorded once, then ignored for an hour while it stays exempt.
+  const mark = await ddb.send(new GetCommand({ TableName: TABLE, Key: exemptMarkKey(e) }));
+  if (mark.Item && Number(mark.Item.until) > Date.now() && (await isExemptNow(e))) return { repeat: true };
+
+  // The scanner usually fixes a resource before Config reports it. That late Config alert is stale:
+  // we fixed this resource a moment ago and it is compliant now, so it is not recorded a second time.
+  if (e.source === 'config') {
+    const prev = await ddb.send(new GetCommand({ TableName: TABLE, Key: stateKey(e) }));
+    if (prev.Item && (await compliantNow(e))) {
+      console.log(JSON.stringify({ msg: 'stale config alert ignored, already fixed', resource: e.resourceId }));
+      await markHandled(e);
+      return { stale: true };
+    }
+  }
+
   await audit(e, 'DETECTED', e.annotation || 'Non-compliant resource detected', {
     detectMs: latencyMs(e.recordedTime, Date.now()),
   });
@@ -79,6 +128,7 @@ export const handler = async (event: unknown) => {
     const outcome = await remediate(e);
     if (outcome.skipped) {
       await audit(e, 'SKIPPED', outcome.message);
+      if (outcome.exempt) await ddb.send(new PutCommand({ TableName: TABLE, Item: { ...exemptMarkKey(e), until: Date.now() + EXEMPT_MARK_MS, ttl: Math.floor(Date.now() / 1000) + 2 * 3600 } }));
       await markHandled(e);
       return { skipped: true };
     }
@@ -100,18 +150,18 @@ export const handler = async (event: unknown) => {
   }
 };
 
-interface Outcome { skipped?: boolean; message: string; before?: string; after?: string }
+interface Outcome { skipped?: boolean; exempt?: boolean; message: string; before?: string; after?: string }
 
 async function remediate(e: ComplianceEvent): Promise<Outcome> {
   switch (e.kind) {
     case 's3-public': {
       const s3 = new S3Client({ region: e.region });
       const tags = await s3.send(new GetBucketTaggingCommand({ Bucket: e.resourceId })).then((r) => r.TagSet).catch(() => undefined);
-      if (isExempt(tags)) return { skipped: true, message: 'Bucket has the cloudwatch-exempt tag, left unchanged' };
+      if (isExempt(tags)) return { skipped: true, exempt: true, message: 'Bucket has the cloudwatch-exempt tag, left unchanged' };
       const before = await s3.send(new GetPublicAccessBlockCommand({ Bucket: e.resourceId }))
         .then((r) => {
           const c = r.PublicAccessBlockConfiguration ?? {};
-          const off = ['BlockPublicAcls', 'IgnorePublicAcls', 'BlockPublicPolicy', 'RestrictPublicBuckets'].filter((k) => !(c as any)[k]);
+          const off = publicAccessGaps(c);
           return off.length ? `Block Public Access off: ${off.join(', ')}` : 'Block Public Access on';
         })
         .catch(() => 'Block Public Access not configured');
@@ -130,7 +180,7 @@ async function remediate(e: ComplianceEvent): Promise<Outcome> {
       const res = await ec2.send(new DescribeSecurityGroupsCommand({ GroupIds: [e.resourceId] }));
       const sg = res.SecurityGroups?.[0];
       if (!sg) return { skipped: true, message: 'Security group no longer exists' };
-      if (isExempt(sg.Tags)) return { skipped: true, message: 'Security group has the cloudwatch-exempt tag, left unchanged' };
+      if (isExempt(sg.Tags)) return { skipped: true, exempt: true, message: 'Security group has the cloudwatch-exempt tag, left unchanged' };
       const offenders = portOffenders((sg.IpPermissions ?? []) as any, port);
       if (offenders.length === 0) return { skipped: true, message: `No world-open ${label} rule found, nothing to revoke` };
       const before = describeOffenders(offenders);

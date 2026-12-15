@@ -12,7 +12,10 @@ export interface ComplianceEvent {
   compliance: string; // NON_COMPLIANT | COMPLIANT | ...
   annotation: string;
   recordedTime: string; // when Config recorded the result (ISO)
+  source: 'config' | 'scanner'; // who spotted it
 }
+
+export const SCANNER_SOURCE = 'cloudwatch.scanner';
 
 /** Map the managed rule's logical id (part of its generated name) to what we do about it. */
 export function kindFromRuleName(ruleName: string): RuleKind | null {
@@ -24,6 +27,21 @@ export function kindFromRuleName(ruleName: string): RuleKind | null {
 /** Read what we need from an EventBridge "Config Rules Compliance Change" event. */
 export function parseComplianceEvent(evt: any): ComplianceEvent {
   const d = evt?.detail ?? {};
+  // The one-minute scanner sends its own, simpler event (see lambda/scanner).
+  if (evt?.source === SCANNER_SOURCE) {
+    return {
+      eventId: evt?.id ?? '',
+      region: d.awsRegion ?? evt?.region,
+      resourceType: d.resourceType ?? '',
+      resourceId: d.resourceId ?? '',
+      ruleName: 'scanner',
+      kind: d.kind === 's3-public' || d.kind === 'ssh-open' ? d.kind : null,
+      compliance: 'NON_COMPLIANT',
+      annotation: d.annotation ?? '',
+      recordedTime: evt?.time ?? new Date().toISOString(),
+      source: 'scanner',
+    };
+  }
   const result = d.newEvaluationResult ?? {};
   return {
     eventId: evt?.id ?? '',
@@ -35,6 +53,7 @@ export function parseComplianceEvent(evt: any): ComplianceEvent {
     compliance: result.complianceType ?? '',
     annotation: result.annotation ?? '',
     recordedTime: result.resultRecordedTime ?? evt?.time ?? new Date().toISOString(),
+    source: 'config',
   };
 }
 
@@ -98,4 +117,15 @@ export function isExempt(tags: { Key?: string; Value?: string }[] | undefined): 
 export function latencyMs(fromIso: string, toMs: number): number {
   const from = Date.parse(fromIso);
   return Number.isFinite(from) ? Math.max(0, toMs - from) : 0;
+}
+
+export interface PublicAccessBlock {
+  BlockPublicAcls?: boolean;
+  IgnorePublicAcls?: boolean;
+  BlockPublicPolicy?: boolean;
+  RestrictPublicBuckets?: boolean;
+}
+/** Which of the four S3 Block Public Access settings are off. A missing configuration counts as all off. */
+export function publicAccessGaps(c: PublicAccessBlock | undefined): string[] {
+  return ['BlockPublicAcls', 'IgnorePublicAcls', 'BlockPublicPolicy', 'RestrictPublicBuckets'].filter((k) => !(c as any)?.[k]);
 }

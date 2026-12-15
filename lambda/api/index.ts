@@ -164,8 +164,8 @@ async function createViolation(event: any) {
     }));
     return json(201, {
       message: v.exempt
-        ? 'Exempt violation created. AWS Config will flag it in about 2 to 3 minutes and CloudWatch will skip it because of the exempt tag.'
-        : 'Violation created. AWS Config will flag it in about 2 to 3 minutes and CloudWatch will fix it automatically.',
+        ? 'Exempt violation created. The scanner will flag it within about a minute and CloudWatch will skip it because of the exempt tag.'
+        : 'Violation created. The scanner will flag it within about a minute and CloudWatch will fix it automatically.',
       ...created, type: v.type, region: v.region, exempt: v.exempt, createdAt: new Date(now).toISOString(),
     });
   } catch (err: any) {
