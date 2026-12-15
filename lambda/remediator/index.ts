@@ -65,7 +65,10 @@ export const handler = async (event: unknown) => {
       return { skipped: true };
     }
     const fixMs = latencyMs(e.recordedTime, Date.now());
-    await audit(e, 'FIXED', outcome.message, { fixMs, dryRun: DRY_RUN });
+    // If this resource came from the demo button, also record the full time from creation to fix.
+    const demo = await ddb.send(new GetCommand({ TableName: TABLE, Key: { pk: 'DEMO', sk: e.resourceId } })).catch(() => undefined);
+    const demoExtra = demo?.Item ? { demo: true, e2eMs: Date.now() - Number(demo.Item.createdAtMs) } : {};
+    await audit(e, 'FIXED', outcome.message, { fixMs, dryRun: DRY_RUN, ...demoExtra });
     await ddb.send(new PutCommand({
       TableName: TABLE,
       Item: { ...stateKey(e), fixedAtIso: new Date().toISOString(), ttl: Math.floor(Date.now() / 1000) + TTL_SECONDS },
