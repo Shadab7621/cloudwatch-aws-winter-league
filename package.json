@@ -11,6 +11,7 @@
     "@aws-sdk/client-dynamodb": "^3.1190.0",
     "@aws-sdk/client-ec2": "^3.1190.0",
     "@aws-sdk/client-s3": "^3.1190.0",
+    "@aws-sdk/client-sqs": "^3.1190.0",
     "@aws-sdk/lib-dynamodb": "^3.1190.0",
     "@swc/core": "^1.15.0",
     "@swc/jest": "^0.2.39",

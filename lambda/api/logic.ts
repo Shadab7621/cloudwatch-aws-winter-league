@@ -58,11 +58,45 @@ export function computeStats(rows: AuditRow[]) {
 export const DEMO_TYPES = ['s3-public', 'ssh-open'] as const;
 export type DemoType = (typeof DEMO_TYPES)[number];
 
-export function validateDemoRequest(body: any, allowedRegions: string[]): { ok: true; type: DemoType; region: string } | { ok: false; error: string } {
+export function validateDemoRequest(body: any, allowedRegions: string[]): { ok: true; type: DemoType; region: string; exempt: boolean } | { ok: false; error: string } {
   if (!body || typeof body !== 'object') return { ok: false, error: 'Send a JSON body like {"type":"ssh-open","region":"us-east-1"}' };
   if (!DEMO_TYPES.includes(body.type)) return { ok: false, error: `type must be one of: ${DEMO_TYPES.join(', ')}` };
   if (!allowedRegions.includes(body.region)) return { ok: false, error: `region must be one of: ${allowedRegions.join(', ')}` };
-  return { ok: true, type: body.type, region: body.region };
+  if (body.exempt !== undefined && typeof body.exempt !== 'boolean') return { ok: false, error: 'exempt must be true or false' };
+  return { ok: true, type: body.type, region: body.region, exempt: body.exempt === true };
+}
+
+/**
+ * The visitor address as CloudFront saw it. CloudFront appends the real viewer address to the END of
+ * X-Forwarded-For, so the last entry cannot be faked by the visitor (the first can). Without the
+ * header (a direct call) fall back to the address API Gateway saw.
+ */
+export function visitorIp(headers: Record<string, string | undefined> | undefined, sourceIp: string | undefined): string {
+  const xff = headers?.['x-forwarded-for'];
+  const parts = (xff ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : (sourceIp ?? 'unknown');
+}
+
+export const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** Fields the dashboard may see. Internal keys (ttl, pk) are never returned. */
+export function publicEvent(r: any) {
+  return {
+    time: String(r.sk).split('#')[0],
+    status: r.status,
+    message: r.message,
+    region: r.region,
+    resourceType: r.resourceType,
+    resourceId: r.resourceId,
+    rule: r.rule,
+    before: r.before,
+    after: r.after,
+    detectMs: r.detectMs,
+    fixMs: r.fixMs,
+    e2eMs: r.e2eMs,
+    verifyMs: r.verifyMs,
+    demo: r.demo === true,
+  };
 }
 
 export const DEMO_BUCKET_PREFIX = 'cloudwatch-demo-';

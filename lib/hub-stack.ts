@@ -8,6 +8,10 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as lambdaNode from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as subs from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cwActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as path from 'node:path';
 import { HUB_BUS_NAME } from './config';
 
@@ -19,6 +23,7 @@ import { HUB_BUS_NAME } from './config';
 export class HubStack extends cdk.Stack {
   public readonly bus: events.EventBus;
   public readonly auditTable: dynamodb.Table;
+  public readonly dlq: sqs.Queue;
   public readonly remediator: lambdaNode.NodejsFunction;
 
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -43,7 +48,7 @@ export class HubStack extends cdk.Stack {
     });
 
     // ---- Remediator: reverts the change in the region it came from ----
-    const dlq = new sqs.Queue(this, 'RemediatorDlq', {
+    const dlq = this.dlq = new sqs.Queue(this, 'RemediatorDlq', {
       retentionPeriod: cdk.Duration.days(4),
       enforceSSL: true,
       removalPolicy: cdk.RemovalPolicy.DESTROY,
@@ -62,13 +67,38 @@ export class HubStack extends cdk.Stack {
     });
     this.auditTable.grantReadWriteData(this.remediator);
     this.remediator.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['s3:PutBucketPublicAccessBlock', 's3:PutEncryptionConfiguration', 's3:GetBucketTagging'],
+      actions: ['s3:PutBucketPublicAccessBlock', 's3:GetBucketPublicAccessBlock', 's3:GetBucketTagging'],
       resources: ['arn:aws:s3:::*'],
     }));
     this.remediator.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ec2:DescribeSecurityGroups', 'ec2:RevokeSecurityGroupIngress'],
       resources: ['*'],
     }));
+
+    // ---- Alarms: a failed remediation must never go unnoticed ----
+    // The email address is passed at deploy time (-c alertEmail=...) so it is never stored in git.
+    const alarmTopic = new sns.Topic(this, 'AlarmTopic', { enforceSSL: true });
+    const alertEmail = this.node.tryGetContext('alertEmail');
+    if (alertEmail) alarmTopic.addSubscription(new subs.EmailSubscription(String(alertEmail)));
+    const alarmAction = new cwActions.SnsAction(alarmTopic);
+
+    new cloudwatch.Alarm(this, 'DlqNotEmpty', {
+      alarmDescription: 'CloudWatch: a compliance event could not be remediated and sits in the dead-letter queue',
+      metric: dlq.metricApproximateNumberOfMessagesVisible({ period: cdk.Duration.minutes(1) }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }).addAlarmAction(alarmAction);
+
+    new cloudwatch.Alarm(this, 'RemediatorErrors', {
+      alarmDescription: 'CloudWatch: the remediator Lambda threw an error',
+      metric: this.remediator.metricErrors({ period: cdk.Duration.minutes(5) }),
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    }).addAlarmAction(alarmAction);
 
     new events.Rule(this, 'RemediateOnCompliance', {
       eventBus: this.bus,

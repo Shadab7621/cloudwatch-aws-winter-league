@@ -14,6 +14,6 @@ for (const region of SPOKE_REGIONS) {
   spoke.addDependency(hub); // the hub bus must exist before spokes forward to it
 }
 
-new ApiStack(app, 'CloudWatchApi', { env: { account: ACCOUNT, region: HUB_REGION }, auditTable: hub.auditTable });
+new ApiStack(app, 'CloudWatchApi', { env: { account: ACCOUNT, region: HUB_REGION }, auditTable: hub.auditTable, dlq: hub.dlq });
 
 cdk.Tags.of(app).add('project', 'cloudwatch');

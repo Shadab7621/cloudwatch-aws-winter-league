@@ -1,8 +1,9 @@
 // Pure logic for the remediator, kept free of AWS calls so it can be unit tested.
 
-export type RuleKind = 's3-public' | 'ssh-open' | 's3-encryption';
+export type RuleKind = 's3-public' | 'ssh-open';
 
 export interface ComplianceEvent {
+  eventId: string;
   region: string;
   resourceType: string;
   resourceId: string;
@@ -17,7 +18,6 @@ export interface ComplianceEvent {
 export function kindFromRuleName(ruleName: string): RuleKind | null {
   if (ruleName.includes('S3NoPublic')) return 's3-public';
   if (ruleName.includes('SshClosed')) return 'ssh-open';
-  if (ruleName.includes('S3Encrypted')) return 's3-encryption';
   return null;
 }
 
@@ -26,6 +26,7 @@ export function parseComplianceEvent(evt: any): ComplianceEvent {
   const d = evt?.detail ?? {};
   const result = d.newEvaluationResult ?? {};
   return {
+    eventId: evt?.id ?? '',
     region: d.awsRegion ?? evt?.region,
     resourceType: d.resourceType ?? '',
     resourceId: d.resourceId ?? '',
@@ -48,18 +49,18 @@ export interface IpPermission {
 }
 
 /**
- * From a security group's ingress rules, return ONLY the pieces that expose SSH (port 22)
+ * From a security group's ingress rules, return ONLY the pieces that expose the given TCP port
  * to the whole internet, shaped so they can be passed to RevokeSecurityGroupIngress.
  * Rules that merely include other ports or other sources are left alone.
  */
-export function sshOffenders(perms: IpPermission[]): IpPermission[] {
+export function portOffenders(perms: IpPermission[], port: number): IpPermission[] {
   const out: IpPermission[] = [];
   for (const p of perms) {
     const allProtocols = p.IpProtocol === '-1';
     const tcp = p.IpProtocol === 'tcp';
     if (!allProtocols && !tcp) continue;
-    const coversSsh = allProtocols || (p.FromPort !== undefined && p.ToPort !== undefined && p.FromPort <= 22 && 22 <= p.ToPort);
-    if (!coversSsh) continue;
+    const covers = allProtocols || (p.FromPort !== undefined && p.ToPort !== undefined && p.FromPort <= port && port <= p.ToPort);
+    if (!covers) continue;
     const v4 = (p.IpRanges ?? []).filter((r) => r.CidrIp === '0.0.0.0/0');
     const v6 = (p.Ipv6Ranges ?? []).filter((r) => r.CidrIpv6 === '::/0');
     if (v4.length === 0 && v6.length === 0) continue;
@@ -73,6 +74,19 @@ export function sshOffenders(perms: IpPermission[]): IpPermission[] {
     out.push(item);
   }
   return out;
+}
+
+export const sshOffenders = (perms: IpPermission[]) => portOffenders(perms, 22);
+
+/** Short human text for the audit log, e.g. "tcp 22 from 0.0.0.0/0". */
+export function describeOffenders(offenders: IpPermission[]): string {
+  return offenders
+    .map((o) => {
+      const proto = o.IpProtocol === '-1' ? 'all traffic' : `${o.IpProtocol} ${o.FromPort === o.ToPort ? o.FromPort : `${o.FromPort}-${o.ToPort}`}`;
+      const from = [...(o.IpRanges ?? []).map((r) => r.CidrIp), ...(o.Ipv6Ranges ?? []).map((r) => r.CidrIpv6)].join(', ');
+      return `${proto} from ${from}`;
+    })
+    .join('; ');
 }
 
 /** Resources carrying this tag are skipped, so the engine never touches what an owner has exempted. */

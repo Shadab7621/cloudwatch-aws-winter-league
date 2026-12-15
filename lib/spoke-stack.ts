@@ -121,10 +121,10 @@ export class SpokeStack extends cdk.Stack {
         identifier: config.ManagedRuleIdentifiers.EC2_SECURITY_GROUPS_INCOMING_SSH_DISABLED,
         description: 'CloudWatch: security groups must not allow SSH from anywhere',
       }),
-      new config.ManagedRule(this, 'S3Encrypted', {
-        identifier: config.ManagedRuleIdentifiers.S3_BUCKET_SERVER_SIDE_ENCRYPTION_ENABLED,
-        description: 'CloudWatch: S3 buckets must have default encryption',
-      }),
+      // Not used, tested 15 Dec: S3 default encryption cannot be switched off any more (the bucket stays
+      // AES256), so that rule can never fail; restricted-common-ports only checks security groups that are
+      // attached to something, so it never sees an unattached demo group; vpc-sg-port-restriction-check
+      // runs on a schedule, too slow for a live demo.
     ];
     rules.forEach((r) => r.node.addDependency(recorder));
 

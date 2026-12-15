@@ -9,11 +9,13 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as lambdaNode from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as path from 'node:path';
 import { SPOKE_REGIONS } from './config';
 
 export interface ApiStackProps extends cdk.StackProps {
   auditTable: dynamodb.ITable;
+  dlq: sqs.IQueue;
 }
 
 /** Public read API for the dashboard plus the guarded demo button, and the cleanup job for demo resources. */
@@ -38,12 +40,18 @@ export class ApiStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(20),
       environment: {
         TABLE_NAME: props.auditTable.tableName,
-        DEMO_LIMIT: '150',
+        DLQ_URL: props.dlq.queueUrl,
+        DEMO_TOTAL_LIMIT: '250',
+        DEMO_DAILY_LIMIT: '40',
+        VISITOR_DAILY_LIMIT: '8',
         COOLDOWN_SECONDS: '10',
+        VISITOR_COOLDOWN_SECONDS: '60',
+        VISITOR_SALT: cdk.Names.uniqueId(this),
         REGIONS: SPOKE_REGIONS.join(','),
       },
     });
     props.auditTable.grantReadWriteData(apiFn);
+    apiFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['sqs:GetQueueAttributes'], resources: [props.dlq.queueArn] }));
 
     // The demo button may only create things named or tagged cloudwatch-demo.
     apiFn.addToRolePolicy(new iam.PolicyStatement({
@@ -69,9 +77,9 @@ export class ApiStack extends cdk.Stack {
       },
     });
     const integration = new integrations.HttpLambdaIntegration('ApiIntegration', apiFn);
-    api.addRoutes({ path: '/events', methods: [apigwv2.HttpMethod.GET], integration });
-    api.addRoutes({ path: '/stats', methods: [apigwv2.HttpMethod.GET], integration });
-    api.addRoutes({ path: '/violations', methods: [apigwv2.HttpMethod.POST], integration });
+    // Routes live under /api so CloudFront can send /api/* to this API and everything else to the website.
+    api.addRoutes({ path: '/api/dashboard', methods: [apigwv2.HttpMethod.GET], integration });
+    api.addRoutes({ path: '/api/violations', methods: [apigwv2.HttpMethod.POST], integration });
 
     // Hard request limits at the edge of the API (the app also enforces a 150-click cap and a cooldown).
     const stage = new apigwv2.HttpStage(this, 'Stage', {
