@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudWatch: architecture and pitch</title>
+<meta name="claude:search" content="An architecture overview page for CloudWatch, a multi-region AWS governance engine. It shows an annotated diagram of how drift is detected in two spoke regions, forwarded to a hub region, auto-reverted and logged, then explained why the project can stand out. Cream and coral editorial design with a dark section. Also known as an architecture diagram or project pitch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#faf9f5; --card:#efe9de; --hair:#e6dfd8; --ink:#141413; --body:#3d3d3a; --muted:#6c6a64;
+  --coral:#cc785c; --coral-d:#a9583e; --dark:#181715; --dark2:#252320; --on-dark:#faf9f5; --on-dark-soft:#a09d96; --teal:#5db8a6;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--canvas);color:var(--body);font:400 16px/1.55 Inter,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:"Cormorant Garamond","Tiempos Headline",Garamond,serif;font-weight:500;color:var(--ink);margin:0}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-1.5px}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-1px}
+h3{font-size:24px;line-height:1.2;letter-spacing:-.3px}
+.eyebrow{font-size:12px;font-weight:500;letter-spacing:1.5px;text-transform:uppercase;color:var(--coral-d)}
+header.hero{padding:72px 0 40px}
+header.hero p{max-width:680px;font-size:18px;margin:20px 0 0}
+section{padding:56px 0}
+.figure{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:20px;margin:0}
+.figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--muted);margin-top:12px}
+svg text{font-family:Inter,sans-serif;fill:var(--ink)}
+.region{fill:var(--canvas);stroke:var(--hair);stroke-width:1.5}
+.hubr{fill:#f5f0e8;stroke:var(--hair);stroke-width:1.5}
+.chip{fill:#fff;stroke:#cfc7b8;stroke-width:1.2}
+.chipd{fill:var(--dark);stroke:var(--dark)}
+.pill{fill:var(--coral);stroke:var(--coral)}
+.t{font-size:13px;font-weight:500}.s{font-size:11px;fill:var(--muted)}
+.rl{font-size:12px;font-weight:500;letter-spacing:1.2px;text-transform:uppercase;fill:var(--muted)}
+svg .ondark{fill:var(--on-dark)}svg .ondark-s{fill:var(--on-dark-soft);font-size:11px}
+.ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+.lr{stroke:var(--coral-d);stroke-width:2;fill:none;stroke-dasharray:6 4}
+.lg{stroke:var(--muted);stroke-width:1.4;fill:none;stroke-dasharray:3 4}
+.badge circle{fill:var(--ink)}.badge text{fill:var(--canvas);font-size:11px;font-weight:500;text-anchor:middle}
+.badge.c circle{fill:var(--coral-d)}
+ol.steps{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+ol.steps li{background:var(--card);border-radius:12px;padding:20px 20px 20px 64px;position:relative;font-size:15px}
+ol.steps li b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+ol.steps li::before{content:attr(data-n);position:absolute;left:20px;top:20px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--canvas);font-size:13px;font-weight:500;display:grid;place-items:center}
+ol.steps li.c::before{background:var(--coral-d)}
+.dark{background:var(--dark);color:var(--on-dark-soft)}
+.dark h2,.dark h3{color:var(--on-dark)}
+.dark .eyebrow{color:var(--coral)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:32px}
+.card{background:var(--dark2);border-radius:12px;padding:28px}
+.card p{margin:10px 0 0;font-size:15px}
+.cream .card{background:var(--card)}.cream .card p{color:var(--body)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px}
+@media(max-width:780px){.two{grid-template-columns:1fr}}
+.callout{background:var(--coral);color:#fff;border-radius:12px;padding:40px}
+.callout h2{color:#fff}.callout p{max-width:760px;font-size:17px;margin:14px 0 0}
+.callout ul{margin:14px 0 0;padding-left:20px;max-width:760px}
+code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;background:var(--card);padding:1px 6px;border-radius:4px}
+footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size:14px}
+.scroll{overflow-x:auto}
+.scroll svg{min-width:760px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">AWS Winter League 2026 · Main Challenge</div>
+    <h1>CloudWatch: a governance engine that fixes drift while you watch.</h1>
+    <p>Someone opens a security group or makes a bucket public in any region. CloudWatch notices, reverts it, writes down every step, and shows the whole thing live on a public dashboard. Serverless, deployed from one CDK app, estimated at under $5.</p>
+  </div>
+</header>
+
+<section style="padding-top:8px">
+  <div class="wrap">
+    <figure class="figure">
+      <div class="scroll">
+      <svg viewBox="0 0 1180 560" role="img" aria-label="Architecture: two spoke regions detect changes with a fast EventBridge path and AWS Config rules, forward events to a central bus in ap-south-1, a remediator Lambda reverts the change and writes an audit record to DynamoDB, and a CloudFront dashboard reads it through an HTTP API.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#141413"/></marker>
+          <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a9583e"/></marker>
+          <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6c6a64"/></marker>
+        </defs>
+
+        <!-- us-east-1 -->
+        <rect class="region" x="20" y="40" width="300" height="190" rx="12"/>
+        <text class="rl" x="36" y="64">us-east-1 · spoke</text>
+        <rect class="chip" x="36" y="76" width="130" height="76" rx="8"/>
+        <text class="t" x="101" y="102" text-anchor="middle">Fast path</text>
+        <text class="s" x="101" y="120" text-anchor="middle">EventBridge on</text>
+        <text class="s" x="101" y="134" text-anchor="middle">CloudTrail · seconds</text>
+        <rect class="chip" x="174" y="76" width="130" height="76" rx="8"/>
+        <text class="t" x="239" y="102" text-anchor="middle">AWS Config rules</text>
+        <text class="s" x="239" y="120" text-anchor="middle">3 rules · compliance</text>
+        <text class="s" x="239" y="134" text-anchor="middle">record · minutes</text>
+        <rect class="chip" x="36" y="186" width="268" height="34" rx="8"/>
+        <text class="t" x="170" y="208" text-anchor="middle">S3 buckets · security groups</text>
+        <line class="ln" x1="101" y1="186" x2="101" y2="154" marker-end="url(#ah)"/>
+        <line class="ln" x1="239" y1="186" x2="239" y2="154" marker-end="url(#ah)"/>
+
+        <!-- eu-west-1 -->
+        <rect class="region" x="20" y="330" width="300" height="190" rx="12"/>
+        <text class="rl" x="36" y="354">eu-west-1 · spoke</text>
+        <rect class="chip" x="36" y="366" width="268" height="34" rx="8"/>
+        <text class="t" x="170" y="388" text-anchor="middle">S3 buckets · security groups</text>
+        <rect class="chip" x="36" y="434" width="130" height="76" rx="8"/>
+        <text class="t" x="101" y="460" text-anchor="middle">Fast path</text>
+        <text class="s" x="101" y="478" text-anchor="middle">EventBridge on</text>
+        <text class="s" x="101" y="492" text-anchor="middle">CloudTrail · seconds</text>
+        <rect class="chip" x="174" y="434" width="130" height="76" rx="8"/>
+        <text class="t" x="239" y="460" text-anchor="middle">AWS Config rules</text>
+        <text class="s" x="239" y="478" text-anchor="middle">3 rules · compliance</text>
+        <text class="s" x="239" y="492" text-anchor="middle">record · minutes</text>
+        <line class="ln" x1="101" y1="400" x2="101" y2="432" marker-end="url(#ah)"/>
+        <line class="ln" x1="239" y1="400" x2="239" y2="432" marker-end="url(#ah)"/>
+
+        <!-- revert pill between spokes -->
+        <rect class="pill" x="70" y="255" width="200" height="50" rx="25"/>
+        <text x="170" y="277" text-anchor="middle" style="fill:#fff;font-size:13px;font-weight:500">Reverted to compliant</text>
+        <text x="170" y="293" text-anchor="middle" style="fill:#fff;font-size:11px;opacity:.9">in the region it happened</text>
+        <line class="lr" x1="240" y1="255" x2="240" y2="224" marker-end="url(#ahr)"/>
+        <line class="lr" x1="240" y1="305" x2="240" y2="362" marker-end="url(#ahr)"/>
+
+        <!-- hub -->
+        <rect class="hubr" x="400" y="40" width="420" height="480" rx="12"/>
+        <text class="rl" x="416" y="64">ap-south-1 · hub</text>
+        <rect class="chip" x="430" y="84" width="360" height="56" rx="8"/>
+        <text class="t" x="610" y="108" text-anchor="middle">Central EventBridge bus</text>
+        <text class="s" x="610" y="126" text-anchor="middle">one place for events from every region</text>
+        <rect class="chip chipd" x="430" y="246" width="360" height="68" rx="8"/>
+        <text class="t ondark" x="610" y="274" text-anchor="middle">Remediator Lambda</text>
+        <text class="ondark-s" x="610" y="294" text-anchor="middle">calls the fix in the source region · idempotent</text>
+        <rect class="chip" x="430" y="350" width="360" height="56" rx="8"/>
+        <text class="t" x="610" y="374" text-anchor="middle">DynamoDB audit table</text>
+        <text class="s" x="610" y="392" text-anchor="middle">detected · fixed · failed, with timestamps</text>
+        <rect class="chip" x="430" y="444" width="360" height="56" rx="8"/>
+        <text class="t" x="610" y="468" text-anchor="middle">HTTP API + Lambda</text>
+        <text class="s" x="610" y="486" text-anchor="middle">GET /events · GET /stats · POST /violations</text>
+        <line class="ln" x1="610" y1="140" x2="610" y2="244" marker-end="url(#ah)"/>
+        <line class="ln" x1="610" y1="314" x2="610" y2="348" marker-end="url(#ah)"/>
+        <line class="ln" x1="610" y1="444" x2="610" y2="408" marker-end="url(#ah)"/>
+
+        <!-- forward arrows spoke -> hub -->
+        <path class="ln" d="M320 100 L428 100" marker-end="url(#ah)"/>
+        <path class="ln" d="M320 450 L360 450 L360 126 L428 126" marker-end="url(#ah)"/>
+        <!-- revert path remediator -> pill, with a hop over the eu forward line -->
+        <path class="lr" d="M430 280 L368 280 A8 8 0 0 0 352 280 L272 280" marker-end="url(#ahr)"/>
+        <!-- demo POST -->
+        <path class="lg" d="M430 484 L322 484" marker-end="url(#ahg)"/>
+
+        <!-- right column -->
+        <rect class="chip chipd" x="880" y="60" width="260" height="150" rx="12"/>
+        <text class="t ondark" x="900" y="88">Guardrails</text>
+        <text class="ondark-s" x="900" y="114">$5 budget with email alerts</text>
+        <text class="ondark-s" x="900" y="134">Hard cap of 150 demo violations</text>
+        <text class="ondark-s" x="900" y="154">Throttled API, kill switch</text>
+        <text class="ondark-s" x="900" y="174">Demo touches tagged test resources only</text>
+        <text class="ondark-s" x="900" y="194">One CDK app, one destroy</text>
+
+        <rect class="chip" x="880" y="250" width="260" height="66" rx="8"/>
+        <text class="t" x="1010" y="278" text-anchor="middle">CloudFront + S3</text>
+        <text class="s" x="1010" y="298" text-anchor="middle">static dashboard over HTTPS</text>
+        <rect class="chip" x="880" y="444" width="260" height="56" rx="8"/>
+        <text class="t" x="1010" y="468" text-anchor="middle">Visitor's browser</text>
+        <text class="s" x="1010" y="486" text-anchor="middle">live timeline · demo button</text>
+        <line class="ln" x1="1010" y1="444" x2="1010" y2="318" marker-end="url(#ah)"/>
+        <text class="s" x="1020" y="388">loads the page</text>
+        <line class="ln" x1="880" y1="472" x2="792" y2="472" marker-end="url(#ah)"/>
+
+        <!-- step badges -->
+        <g class="badge"><circle cx="286" cy="203" r="10"/><text x="286" y="207">1</text></g>
+        <g class="badge"><circle cx="156" cy="86" r="10"/><text x="156" y="90">2</text></g>
+        <g class="badge"><circle cx="374" cy="100" r="10"/><text x="374" y="104">3</text></g>
+        <g class="badge"><circle cx="628" cy="192" r="10"/><text x="628" y="196">4</text></g>
+        <g class="badge c"><circle cx="312" cy="262" r="10"/><text x="312" y="266">5</text></g>
+        <g class="badge"><circle cx="628" cy="331" r="10"/><text x="628" y="335">6</text></g>
+        <g class="badge"><circle cx="846" cy="458" r="10"/><text x="846" y="462">7</text></g>
+        <g class="badge"><circle cx="376" cy="484" r="10" style="fill:#6c6a64"/><text x="376" y="488">8</text></g>
+      </svg>
+      </div>
+      <figcaption>Solid arrows are events and requests. The coral dashed line is the auto-fix going back to the region where the change happened. The grey dotted line is the demo button creating a test violation.</figcaption>
+    </figure>
+
+    <ol class="steps">
+      <li data-n="1"><b>A resource drifts</b>A person, script or the demo button opens a security group to the world or makes a bucket public.</li>
+      <li data-n="2"><b>Two detectors fire</b>The fast path sees the API call in seconds. AWS Config confirms the compliance state a few minutes later and is the official record.</li>
+      <li data-n="3"><b>Events go to the hub</b>Each spoke region forwards its events to one central bus in ap-south-1.</li>
+      <li data-n="4"><b>A rule wakes the remediator</b>Only unsafe changes match, so normal activity costs nothing.</li>
+      <li data-n="5" class="c"><b>The change is reverted</b>The Lambda calls the fix in the region it came from: block public access, revoke the open rule.</li>
+      <li data-n="6"><b>Every step is logged</b>Detected, fixed or failed, with timestamps, so detect-to-fix time is a real measured number.</li>
+      <li data-n="7"><b>The dashboard shows it live</b>The browser polls the API every few seconds and draws the timeline and per-region status.</li>
+      <li data-n="8"><b>Anyone can trigger it</b>The demo button creates a safe test violation so a judge can watch it get fixed.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="dark">
+  <div class="wrap">
+    <div class="eyebrow">Why it has a chance</div>
+    <h2 style="margin-top:8px">A demo people can poke, built on real governance ideas.</h2>
+    <div class="grid">
+      <div class="card"><h3>It is interactive</h3><p>Most entries are a page that describes something. Here a judge presses a button, a violation appears, and a few seconds later it flips to fixed on the timeline.</p></div>
+      <div class="card"><h3>It solves a real problem</h3><p>Configuration drift across regions is a genuine cause of cloud incidents. Detect, fix and audit is how real teams think about it.</p></div>
+      <div class="card"><h3>It is many services working together</h3><p>Config, EventBridge across regions, Lambda, DynamoDB, API Gateway, CloudFront, S3, Budgets and CDK, all connected into one flow rather than a list of services.</p></div>
+      <div class="card"><h3>It maps to Well-Architected</h3><p>Security (auto-remediation), operational excellence (audit trail), cost (serverless, budget cap, under $5), reliability (multi-region, retries). Easy to write up in the article.</p></div>
+      <div class="card"><h3>It has numbers</h3><p>Measured detect-to-fix times and a real cost figure make the article credible, instead of claims.</p></div>
+      <div class="card"><h3>It is repeatable</h3><p>One CDK app deploys it and removes it. Anyone reading the article could reproduce it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="cream">
+  <div class="wrap">
+    <div class="callout">
+      <div class="eyebrow" style="color:#fff;opacity:.85">Straight talk</div>
+      <h2 style="margin-top:8px">What I can and cannot promise.</h2>
+      <p>I have not seen the judging criteria, so I cannot promise a win. What I can say is that the project is strong on being interactive, measurable and cheap. It will lose points if it is rushed.</p>
+      <ul>
+        <li><b>Config is not instant.</b> It usually takes minutes, which is why the fast CloudTrail path exists for the live demo. This fast path is a change to the earlier plan, so tell me if you want it.</li>
+        <li><b>"Block" is really detect then revert.</b> A single account cannot use SCPs. The article will say so plainly.</li>
+        <li><b>Presentation decides a lot.</b> A clear dashboard, a good article and a working public link on 20 Dec matter as much as the architecture.</li>
+        <li><b>Scope is the risk.</b> Five days is tight. If time runs short I cut the second spoke region before I cut the dashboard.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer><div class="wrap">CloudWatch · AWS Winter League 2026 · estimated cost about $1.80 typical, about $4.70 worst case (unverified prices) · deadline 20 Dec, 11:59 PM IST</div></footer>
+</body>
+</html>
