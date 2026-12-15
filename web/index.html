@@ -1,70 +1,49 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CloudWatch · multi-region AWS governance engine</title>
-<meta name="description" content="CloudWatch finds risky changes to S3 buckets and security groups across AWS regions, reverts them automatically and records every step. Trigger a safe test violation and watch it get fixed.">
-<meta name="theme-color" content="#faf9f5">
-<meta property="og:title" content="CloudWatch · cloud drift, fixed while you watch">
-<meta property="og:description" content="A multi-region AWS governance engine with a live demo. Break something, watch it heal.">
+<meta name="description" content="CloudWatch finds risky changes to S3 buckets and security groups across AWS regions, reverts them automatically and records every step. Open the live dashboard and trigger a safe test violation.">
+<meta property="og:title" content="CloudWatch · multi-region AWS governance engine">
+<meta property="og:description" content="CloudWatch finds risky changes to S3 buckets and security groups across AWS regions, reverts them automatically and records every step. Open the live dashboard and trigger a safe test violation.">
 <meta property="og:type" content="website">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/cormorant-garamond-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="js/theme.js"></script>
 <link rel="stylesheet" href="css/styles.css">
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/home.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-
 <header class="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="#top" aria-label="CloudWatch, back to top"><span class="brand-mark" aria-hidden="true"></span><span data-brand>CloudWatch</span></a>
-    <nav aria-label="Sections" class="nav-links">
-      <a href="#live">Live demo</a>
-      <a href="#audit">Audit trail</a>
+    <a class="brand" href="index.html" aria-label="CloudWatch, overview"><span class="brand-mark" aria-hidden="true"></span><span data-brand>CloudWatch</span></a>
+    <nav aria-label="Pages and sections" class="nav-links">
+      <a class="keep" href="dashboard.html">Dashboard</a>
       <a href="#how">How it works</a>
       <a href="#guardrails">Guardrails</a>
     </nav>
     <p class="live-pill" id="live-pill" role="status" aria-live="polite"><span class="pulse" aria-hidden="true"></span><span id="live-text">Connecting…</span></p>
+    <button class="icon-btn" id="theme" type="button" aria-pressed="false" aria-label="Switch to dark mode"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
   </div>
 </header>
-
 <main id="main">
 <section class="hero" id="top">
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <h1 class="enter">Cloud drift, fixed while you watch.</h1>
-      <p class="lede enter">Risky changes to S3 buckets and security groups are found, reverted and logged across three AWS regions. Break something below and watch it heal.</p>
+  <div class="wrap hero-copy">
+    <h1 class="enter">Cloud drift, fixed while you watch.</h1>
+    <p class="lede enter">Risky changes to S3 buckets and security groups are found, reverted and logged across three AWS regions. Open the dashboard, break something safe, and watch it heal.</p>
+    <div class="cta-row enter">
+      <a class="btn" href="dashboard.html">Open the live dashboard<span class="arrow" aria-hidden="true">→</span></a>
+      <a class="btn btn-quiet" href="#how">See how it works</a>
     </div>
-
-    <form class="launcher enter" id="launcher" novalidate>
-      <div class="launcher-row">
-        <label class="field"><span>Region</span>
-          <select id="f-region" name="region">
-            <option value="us-east-1">us-east-1 · N. Virginia</option>
-            <option value="eu-west-1">eu-west-1 · Ireland</option>
-          </select>
-        </label>
-        <label class="field"><span>Violation</span>
-          <select id="f-type" name="type">
-            <option value="s3-public">S3 bucket made public</option>
-            <option value="ssh-open">SSH open to the internet</option>
-          </select>
-        </label>
-      </div>
-      <label class="check"><input type="checkbox" id="f-exempt" name="exempt"><span>Mark as exempt, so it should be left alone</span></label>
-      <button class="btn" id="f-go" type="submit">Trigger a live violation</button>
-      <p class="hint" id="f-hint" role="status" aria-live="polite">Creates an empty test resource that is removed automatically within an hour.</p>
-    </form>
   </div>
 </section>
-
-<section class="stage-band" id="live" aria-labelledby="live-title">
+<section class="stage-band" id="overview" aria-labelledby="overview-title">
   <div class="wrap">
-    <h2 id="live-title" class="sr-only">Live system</h2>
-    <div class="stage" id="stage" data-step="idle" data-region="none">
+    <h2 id="overview-title" class="sr-only">Architecture</h2>
+    <div class="stage stage-static">
       <div class="diagram-scroll">
         <svg class="diagram" viewBox="0 0 1040 380" role="img" aria-labelledby="diagram-title diagram-desc" focusable="false">
           <title id="diagram-title">How CloudWatch handles a violation</title>
@@ -149,80 +128,23 @@
           <circle class="dot dot-rv" r="5"/><circle class="dot dot-rv-us" r="5"/><circle class="dot dot-rv-eu" r="5"/>
         </svg>
       </div>
-
-      <div class="stage-foot">
-        <ol class="stepper" id="stepper" data-progress="0" aria-label="Progress of your violation">
-          <li data-s="created"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation created</span><span class="meta" data-meta="created">Waiting for your press</span></li>
-          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Detected by AWS Config</span><span class="meta" data-meta="detected">Usually 1 to 3 minutes</span></li>
-          <li data-s="fixed"><span class="mark" aria-hidden="true"></span><span class="lbl" data-lbl="fixed">Fixed automatically</span><span class="meta" data-meta="fixed">Takes seconds</span></li>
-          <li data-s="verified"><span class="mark" aria-hidden="true"></span><span class="lbl">Verified compliant</span><span class="meta" data-meta="verified">Config re-checks it</span></li>
-        </ol>
-        <div class="stage-side">
-          <p class="timer" aria-hidden="true"><span id="elapsed">0:00</span></p>
-          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection takes about one to three minutes.</p>
-        </div>
+      <div class="stage-cta">
+        <p>Every arrow above is recorded. The dashboard shows each one as it happens, and lets you trigger a safe test violation yourself.</p>
+        <a class="btn" href="dashboard.html">Open the live dashboard<span class="arrow" aria-hidden="true">→</span></a>
       </div>
     </div>
   </div>
 </section>
-
 <section class="numbers" aria-labelledby="numbers-title">
   <div class="wrap">
     <h2 id="numbers-title" class="sr-only">Numbers so far</h2>
-    <dl class="kpis" id="kpis">
+    <dl class="kpis kpis-3" id="kpis">
       <div class="kpi"><dt>Violations fixed</dt><dd data-kpi="fixed">—</dd></div>
       <div class="kpi"><dt>Detected to fixed</dt><dd data-kpi="fix">—</dd><p class="kpi-sub">median</p></div>
       <div class="kpi"><dt>Button to fixed</dt><dd data-kpi="e2e">—</dd><p class="kpi-sub">median, mostly AWS Config</p></div>
-      <div class="kpi"><dt>Confirmed by Config</dt><dd data-kpi="verified">—</dd></div>
-      <div class="kpi"><dt>Demo presses left today</dt><dd data-kpi="left">—</dd></div>
     </dl>
   </div>
 </section>
-
-<section class="regions" aria-labelledby="regions-title">
-  <div class="wrap">
-    <h2 id="regions-title">Three regions, one hub</h2>
-    <p class="section-lede">Both spokes watch the same two rules and send every finding to the hub in Mumbai, where the fix is decided.</p>
-    <div class="region-grid" id="region-grid">
-      <article class="rcard" data-region="ap-south-1">
-        <header><h3>ap-south-1</h3><p class="role">Hub · Mumbai</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
-        <p class="rbody">Event bus, remediator, audit trail and the API behind this page.</p>
-        <dl class="rstats"><div><dt>Dead-letter queue</dt><dd data-r-dlq>—</dd></div><div><dt>Remediator last ran</dt><dd data-r-last>—</dd></div></dl>
-      </article>
-      <article class="rcard" data-region="us-east-1">
-        <header><h3>us-east-1</h3><p class="role">Spoke · N. Virginia</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
-        <p class="rbody">Watches S3 public access and open SSH.</p>
-        <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
-      </article>
-      <article class="rcard" data-region="eu-west-1">
-        <header><h3>eu-west-1</h3><p class="role">Spoke · Ireland</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
-        <p class="rbody">Watches S3 public access and open SSH.</p>
-        <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="audit" id="audit" aria-labelledby="audit-title">
-  <div class="wrap">
-    <div class="audit-head">
-      <div>
-        <h2 id="audit-title">Audit trail</h2>
-        <p class="section-lede">Every violation from every visitor, newest first. Open one to see exactly what changed.</p>
-      </div>
-      <div class="chips" role="group" aria-label="Filter the audit trail">
-        <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
-        <button class="chip" type="button" data-filter="fixed" aria-pressed="false">Fixed</button>
-        <button class="chip" type="button" data-filter="skipped" aria-pressed="false">Left alone</button>
-        <button class="chip" type="button" data-filter="failed" aria-pressed="false">Failed</button>
-      </div>
-    </div>
-    <ol class="incidents" id="incidents" aria-live="off"></ol>
-    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within a few minutes.</p>
-    <p class="empty" id="incidents-none" hidden>No incidents match this filter.</p>
-  </div>
-</section>
-
 <section class="how" id="how" aria-labelledby="how-title">
   <div class="wrap">
     <h2 id="how-title">How a violation is handled</h2>
@@ -245,7 +167,6 @@
     </div>
   </div>
 </section>
-
 <section class="guard" id="guardrails" aria-labelledby="guard-title">
   <div class="wrap">
     <h2 id="guard-title">Guardrails</h2>
@@ -258,18 +179,16 @@
     </ul>
   </div>
 </section>
-
 <section class="cta" aria-labelledby="cta-title">
   <div class="wrap">
     <div class="cta-card">
       <h2 id="cta-title">Break something. Watch it heal.</h2>
       <p>Pick a region and a violation, then press the button. It takes about one to three minutes.</p>
-      <a class="btn btn-light" id="cta-go" href="#top">Go to the controls</a>
+      <a class="btn btn-light" href="dashboard.html">Open the live dashboard<span class="arrow" aria-hidden="true">→</span></a>
     </div>
   </div>
 </section>
 </main>
-
 <footer class="footer">
   <div class="wrap foot-in">
     <div>
