@@ -62,7 +62,7 @@ Every violation produces rows like `DETECTED`, `FIXED`, `SKIPPED` (exempt), `FAI
 
 The button creates a real, empty, harmless test resource, so it is limited:
 
-- 60 seconds and 8 presses a day per visitor, 10 seconds between any two presses, 40 a day and 250 in total.
+- 10 seconds and 10 presses a day per visitor, 10 seconds between any two presses, 40 a day and 250 in total.
 - Test resources are deleted by a cleanup Lambda after 30 minutes.
 - A kill switch can turn the button off without a deploy.
 - Alarms email the owner if the dead-letter queue is not empty or the remediator throws an error.

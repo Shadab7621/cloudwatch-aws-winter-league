@@ -70,7 +70,7 @@ function startCooldown(sec) {
 const REASONS = {
   quota: 'The overall demo limit has been reached.',
   daily: 'The daily demo limit has been reached. Try again tomorrow.',
-  visitor: 'Limit per visitor: one press a minute and 8 a day. Wait a minute, or try again tomorrow (the day resets at 5:30 AM IST).',
+  visitor: 'Limit per visitor: one press every 10 seconds and 10 a day. Wait a moment, or try again tomorrow (the day resets at 5:30 AM IST).',
   cooldown: 'Another visitor just pressed the button. Try again in a few seconds.',
   disabled: 'The demo is switched off for now.',
 };
@@ -89,11 +89,11 @@ form.addEventListener('submit', async (ev) => {
       stage.track(current, []);
       setPill('busy', 'Tracking your violation');
       $('#live').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-      startCooldown(60); schedule(pollMine, 1500);
+      startCooldown(10); schedule(pollMine, 1500);
     } else if (r.status === 429) {
       const reason = r.body && r.body.reason;
       say(REASONS[reason] || 'Too many requests. Try again shortly.', 'error');
-      if (reason === 'visitor') startCooldown(60); else { btn.disabled = false; btn.textContent = 'Trigger a live violation'; }
+      if (reason === 'visitor') startCooldown(10); else { btn.disabled = false; btn.textContent = 'Trigger a live violation'; }
     } else if (r.status === 503) {
       say(REASONS.disabled, 'error'); btn.textContent = 'Trigger a live violation';
     } else {
