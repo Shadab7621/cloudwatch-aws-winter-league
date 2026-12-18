@@ -62,7 +62,7 @@ A button that creates real resources needs guardrails. Each visitor gets 8 press
 
 ## Cost
 
-[Fill in after checking Cost Explorer: the real month-to-date total and the biggest line items.]
+The whole project cost about $0.32 from 1 to 18 December (Cost Explorer, before any credits, and the most recent day or so can lag). The biggest line was AWS Config at about $0.26, then S3 at about $0.04 and Cost Explorer itself at $0.01. Lambda, DynamoDB, API Gateway and CloudFront stayed too small to show up. I kept Config cheap by recording only buckets and security groups, and a $5 budget alert watched the account.
 
 ## What I would do next
 
