@@ -317,9 +317,9 @@ section h2{font:500 clamp(32px,3.6vw,44px)/1.1 var(--serif);color:var(--ink)}
 .dash-head{padding:48px 0 32px}
 .h1-sm{font-size:clamp(36px,4.4vw,56px)}
 .dash-head .lede{margin-top:12px;max-width:62ch}
-.launcher-bar{margin-top:28px;grid-template-columns:1fr 1fr auto auto;align-items:end;gap:16px 20px;padding:20px 24px}
+.launcher-bar{margin-top:28px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto 240px;align-items:end;gap:16px 20px;padding:20px 24px}
 .launcher-bar .check{min-height:48px;white-space:nowrap}
-.launcher-bar .btn{white-space:nowrap}
+.launcher-bar .btn{white-space:nowrap;width:100%;font-variant-numeric:tabular-nums}
 .launcher-bar .hint{grid-column:1/-1;margin-top:-4px}
 .icon-btn{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--hair);background:var(--soft);color:var(--ink);cursor:pointer;position:relative;overflow:hidden}
 .icon-btn svg{position:absolute;transition:transform .45s cubic-bezier(.2,.7,.2,1),opacity .3s}
