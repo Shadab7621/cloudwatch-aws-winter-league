@@ -1,10 +1,10 @@
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, CreateTableCommand } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, QueryCommand, GetCommand, UpdateCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import { S3Client, CreateBucketCommand, PutBucketTaggingCommand, DeletePublicAccessBlockCommand } from '@aws-sdk/client-s3';
 import { EC2Client, DescribeVpcsCommand, CreateSecurityGroupCommand, AuthorizeSecurityGroupIngressCommand } from '@aws-sdk/client-ec2';
 import { SQSClient, GetQueueAttributesCommand } from '@aws-sdk/client-sqs';
 import { randomBytes, createHash } from 'node:crypto';
-import { computeStats, validateDemoRequest, demoBucketName, visitorIp, utcDay, publicEvent, mineRows, DEMO_TAG_KEY, DEMO_TAG_VALUE, type AuditRow } from './logic';
+import { computeStats, validateDemoRequest, demoBucketName, visitorIp, utcDay, publicEvent, mineRows, scanSummary, DEMO_TAG_KEY, DEMO_TAG_VALUE, type AuditRow } from './logic';
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const sqs = new SQSClient({});
@@ -36,6 +36,11 @@ async function recentRows(limit: number): Promise<AuditRow[]> {
     Limit: limit,
   }));
   return (out.Items ?? []) as AuditRow[];
+}
+
+async function scanItems(): Promise<any[]> {
+  const out = await ddb.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'pk = :p', ExpressionAttributeValues: { ':p': 'SCAN' } }));
+  return out.Items ?? [];
 }
 
 async function demoState(now: number) {
@@ -70,7 +75,7 @@ export const handler = async (event: any) => {
   try {
     if (route === 'GET /api/dashboard') {
       const now = Date.now();
-      const [rows, demo, dlq] = await Promise.all([recentRows(500), demoState(now), dlqDepth()]);
+      const [rows, demo, dlq, scans] = await Promise.all([recentRows(500), demoState(now), dlqDepth(), scanItems()]);
       // ?resource=<id> returns just that resource's rows (oldest first) so a visitor's own incident
       // is tracked even when the shared timeline is busy. Only a plain id shape is accepted.
       const wanted = event.queryStringParameters?.resource;
@@ -80,8 +85,9 @@ export const handler = async (event: any) => {
         ...(mine ? { mine } : {}),
         stats: { ...computeStats(rows), dlqDepth: dlq },
         demo,
+        scan: scanSummary(scans, now),
         generatedAt: new Date(now).toISOString(),
-      }, { 'cache-control': 'public, max-age=3' });
+      }, { 'cache-control': wanted ? 'public, max-age=1' : 'public, max-age=3' }); // a visitor watching their own run gets fresher answers
     }
     if (route === 'POST /api/violations') return await createViolation(event);
     return json(404, { error: 'Not found' });
@@ -155,17 +161,18 @@ async function createViolation(event: any) {
   }
 
   try {
-    const created = v.type === 's3-public'
-      ? await createPublicBucket(v.region, v.exempt)
-      : await createOpenSecurityGroup(v.region, 22, v.exempt);
+    const created = v.type === 's3-public' ? await createPublicBucket(v.region, v.exempt)
+      : v.type === 'ssh-open' ? await createOpenSecurityGroup(v.region, 22, v.exempt)
+      : v.type === 'ports-open' ? await createOpenSecurityGroup(v.region, 3389, v.exempt)
+      : await createDemoTable(v.region, v.exempt);
     await ddb.send(new PutCommand({
       TableName: TABLE,
       Item: { pk: 'DEMO', sk: created.resourceId, createdAtMs: now, type: v.type, region: v.region, exempt: v.exempt, ttl: Math.floor(now / 1000) + TTL_SECONDS },
     }));
     return json(201, {
       message: v.exempt
-        ? 'Exempt violation created. The scanner will flag it within about a minute and CloudWatch will skip it because of the exempt tag.'
-        : 'Violation created. The scanner will flag it within about a minute and CloudWatch will fix it automatically.',
+        ? 'Exempt violation created. The scanner will flag it within seconds and CloudWatch will skip it because of the exempt tag.'
+        : 'Violation created. The scanner will flag it within seconds and CloudWatch will fix it automatically.',
       ...created, type: v.type, region: v.region, exempt: v.exempt, createdAt: new Date(now).toISOString(),
     });
   } catch (err: any) {
@@ -194,6 +201,20 @@ async function createPublicBucket(region: string, exempt: boolean) {
   // The violation: drop the bucket-level Block Public Access settings. The bucket stays empty.
   await s3.send(new DeletePublicAccessBlockCommand({ Bucket: name }));
   return { resourceId: name, resourceType: 'AWS::S3::Bucket', violation: 'Bucket-level Block Public Access removed' };
+}
+
+async function createDemoTable(region: string, exempt: boolean) {
+  const c = new DynamoDBClient({ region });
+  const name = demoBucketName(region, randomBytes(4).toString('hex')); // cloudwatch-demo-<region>-<id>, valid as a table name too
+  await c.send(new CreateTableCommand({
+    TableName: name,
+    AttributeDefinitions: [{ AttributeName: 'pk', AttributeType: 'S' }],
+    KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }],
+    BillingMode: 'PAY_PER_REQUEST',
+    Tags: demoTags(exempt),
+  }));
+  // The violation: point-in-time recovery is off, which is the default for a new table. The table stays empty.
+  return { resourceId: name, resourceType: 'AWS::DynamoDB::Table', violation: 'Point-in-time recovery is off' };
 }
 
 async function createOpenSecurityGroup(region: string, port: number, exempt: boolean) {

@@ -159,11 +159,11 @@ export class SpokeStack extends cdk.Stack {
     const scanner = new lambdaNode.NodejsFunction(this, 'Scanner', {
       entry: path.join(__dirname, '../lambda/scanner/index.ts'),
       handler: 'handler',
-      description: 'CloudWatch: every minute, find public buckets and world-open SSH and report them to the hub',
+      description: 'CloudWatch: scan every 15 seconds for risky buckets, security groups and tables and report them to the hub',
       runtime: lambda.Runtime.NODEJS_22_X,
       architecture: lambda.Architecture.ARM_64,
-      memorySize: 256,
-      timeout: cdk.Duration.seconds(50),
+      memorySize: 128,
+      timeout: cdk.Duration.seconds(58), // four passes 15 seconds apart fit inside one minute
       logGroup: new logs.LogGroup(this, 'ScannerLogs', { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: cdk.RemovalPolicy.DESTROY }),
       environment: { SCAN_REGION: this.region, HUB_REGION, HUB_BUS_ARN: hubBusArn },
       bundling: { minify: true, sourceMap: false, target: 'node22' },
@@ -174,9 +174,11 @@ export class SpokeStack extends cdk.Stack {
       resources: ['arn:aws:s3:::*'],
     }));
     scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeSecurityGroups'], resources: ['*'] }));
+    scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['dynamodb:ListTables'], resources: ['*'] }));
+    scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['dynamodb:DescribeContinuousBackups'], resources: [`arn:aws:dynamodb:${this.region}:${this.account}:table/*`] }));
     scanner.addToRolePolicy(new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [hubBusArn] }));
     new events.Rule(this, 'ScanEveryMinute', {
-      description: 'CloudWatch: run the scanner every minute',
+      description: 'CloudWatch: start the scanner every minute, it scans four times per run',
       schedule: events.Schedule.rate(cdk.Duration.minutes(1)),
       targets: [new targets.LambdaFunction(scanner, { retryAttempts: 0 })],
     });

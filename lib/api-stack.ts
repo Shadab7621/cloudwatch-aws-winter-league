@@ -61,6 +61,10 @@ export class ApiStack extends cdk.Stack {
       actions: ['s3:CreateBucket', 's3:PutBucketTagging', 's3:PutBucketPublicAccessBlock'],
       resources: ['arn:aws:s3:::cloudwatch-demo-*'],
     }));
+    apiFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:CreateTable', 'dynamodb:TagResource'],
+      resources: [`arn:aws:dynamodb:*:${this.account}:table/cloudwatch-demo-*`],
+    }));
     apiFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeVpcs', 'ec2:CreateTags'], resources: ['*'] }));
     apiFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:CreateSecurityGroup'], resources: ['*'] }));
     apiFn.addToRolePolicy(new iam.PolicyStatement({
@@ -104,6 +108,11 @@ export class ApiStack extends cdk.Stack {
     });
     cleanupFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:ListAllMyBuckets'], resources: ['*'] }));
     cleanupFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['s3:DeleteBucket'], resources: ['arn:aws:s3:::cloudwatch-demo-*'] }));
+    cleanupFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['dynamodb:ListTables'], resources: ['*'] }));
+    cleanupFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:DescribeTable', 'dynamodb:DeleteTable'],
+      resources: [`arn:aws:dynamodb:*:${this.account}:table/cloudwatch-demo-*`],
+    }));
     cleanupFn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ec2:DescribeSecurityGroups'], resources: ['*'] }));
     cleanupFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ec2:DeleteSecurityGroup'],

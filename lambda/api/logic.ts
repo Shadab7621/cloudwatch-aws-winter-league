@@ -55,7 +55,7 @@ export function computeStats(rows: AuditRow[]) {
   };
 }
 
-export const DEMO_TYPES = ['s3-public', 'ssh-open'] as const;
+export const DEMO_TYPES = ['s3-public', 'ssh-open', 'ports-open', 'dynamodb-pitr'] as const;
 export type DemoType = (typeof DEMO_TYPES)[number];
 
 export function validateDemoRequest(body: any, allowedRegions: string[]): { ok: true; type: DemoType; region: string; exempt: boolean } | { ok: false; error: string } {
@@ -104,6 +104,21 @@ export function publicEvent(r: any) {
     verifyMs: r.verifyMs,
     demo: r.demo === true,
     source: r.source,
+  };
+}
+
+/**
+ * Summary of the scanner heartbeats (one item per region). Age is measured from the OLDEST region, so one region
+ * going quiet shows up instead of being hidden by the other.
+ */
+export function scanSummary(items: any[], nowMs: number) {
+  const seen = items.filter((i) => Number.isFinite(Number(i?.at)) && Number(i.at) > 0);
+  if (seen.length === 0) return null;
+  const sum = (k: string) => seen.reduce((a, i) => a + (Number(i[k]) || 0), 0);
+  return {
+    ageMs: Math.max(0, nowMs - Math.min(...seen.map((i) => Number(i.at)))),
+    regions: seen.length,
+    buckets: sum('buckets'), groups: sum('groups'), tables: sum('tables'), findings: sum('findings'),
   };
 }
 

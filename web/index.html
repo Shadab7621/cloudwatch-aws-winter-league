@@ -63,7 +63,7 @@
               <text class="s" x="97" y="112" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="us"><rect x="184" y="48" width="146" height="76" rx="8"/>
               <text class="t" x="257" y="80" text-anchor="middle">Scanner + Config</text>
-              <text class="s" x="257" y="98" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="98" text-anchor="middle">scans every 15 s,</text>
               <text class="s" x="257" y="112" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="86" x2="182" y2="86" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="us"><rect x="40" y="26" width="86" height="20" rx="10"/><text x="83" y="40" text-anchor="middle">exempt</text></g>
@@ -79,7 +79,7 @@
               <text class="s" x="97" y="320" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="eu"><rect x="184" y="256" width="146" height="76" rx="8"/>
               <text class="t" x="257" y="288" text-anchor="middle">Scanner + Config</text>
-              <text class="s" x="257" y="306" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="306" text-anchor="middle">scans every 15 s,</text>
               <text class="s" x="257" y="320" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="294" x2="182" y2="294" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="eu"><rect x="40" y="234" width="86" height="20" rx="10"/><text x="83" y="248" text-anchor="middle">exempt</text></g>
@@ -150,7 +150,7 @@
     <h2 id="how-title">How a violation is handled</h2>
     <ol class="steps">
       <li><b>A resource drifts</b>A person, a script or the demo button opens a security group to the world or makes a bucket public.</li>
-      <li><b>A scanner notices</b>A small function in each spoke region checks every bucket and security group once a minute, so a risky change is found within about a minute. AWS Config records it too, a minute or two later.</li>
+      <li><b>A scanner notices</b>A small function in each spoke region checks every bucket, security group and DynamoDB table four times a minute, so a risky change is found within about 15 seconds. AWS Config records it too, a minute or two later.</li>
       <li><b>The finding travels</b>Each spoke region forwards the result to one central event bus in ap-south-1.</li>
       <li><b>The remediator decides</b>Resources tagged exempt are left alone. Everything else is fixed.</li>
       <li><b>The change is reverted</b>The fix runs in the region where it happened: block public access, or revoke the open rule.</li>
@@ -162,7 +162,7 @@
     <h3 class="sub">What we learned building it</h3>
     <div class="learned">
       <article><h4>Blocking is detect, then revert</h4><p>One account has no AWS Organizations, so no service control policies. The engine cannot stop a change. It reverts it, usually within seconds of noticing it.</p></article>
-      <article><h4>Config was too slow to lead</h4><p>The fix takes five to seven seconds, but AWS Config reports a change one to three minutes late. A faster route through CloudTrail events never delivered anything, so each region runs a one-minute scanner instead. Config stays on as the independent check that confirms each fix.</p></article>
+      <article><h4>Config was too slow to lead</h4><p>The fix takes five to seven seconds, but AWS Config reports a change one to three minutes late. A faster route through CloudTrail events never delivered anything, so each region runs a scanner every 15 seconds instead. Config stays on as the independent check that confirms each fix.</p></article>
       <article><h4>Rules we tested and dropped</h4><p>Default S3 encryption cannot be switched off any more, so that rule never fails. The common-ports rule only checks security groups that are attached to something. Another candidate runs on a schedule. Two rules that fail on demand remain.</p></article>
     </div>
   </div>
@@ -183,7 +183,7 @@
   <div class="wrap">
     <div class="cta-card">
       <h2 id="cta-title">Break something. Watch it heal.</h2>
-      <p>Pick a region and a violation, then press the button. Detection takes up to a minute.</p>
+      <p>Pick a region and a violation, then press the button. Detection usually takes seconds.</p>
       <a class="btn btn-light" href="dashboard.html">Open the live dashboard<span class="arrow" aria-hidden="true">→</span></a>
     </div>
   </div>

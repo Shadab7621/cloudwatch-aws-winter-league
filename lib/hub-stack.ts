@@ -74,6 +74,11 @@ export class HubStack extends cdk.Stack {
       actions: ['ec2:DescribeSecurityGroups', 'ec2:RevokeSecurityGroupIngress'],
       resources: ['*'],
     }));
+    // Point-in-time recovery for tables in the spoke regions (it only ever switches backups on).
+    this.remediator.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:DescribeTable', 'dynamodb:DescribeContinuousBackups', 'dynamodb:UpdateContinuousBackups', 'dynamodb:ListTagsOfResource'],
+      resources: [`arn:aws:dynamodb:*:${this.account}:table/*`],
+    }));
 
     // ---- Alarms: a failed remediation must never go unnoticed ----
     // The email address is passed at deploy time (-c alertEmail=...) so it is never stored in git.
@@ -110,8 +115,8 @@ export class HubStack extends cdk.Stack {
     // The one-minute scanner in each spoke reports what it finds straight to the same remediator.
     new events.Rule(this, 'RemediateOnScan', {
       eventBus: this.bus,
-      description: 'CloudWatch: send scanner findings to the remediator',
-      eventPattern: { source: ['cloudwatch.scanner'], detailType: ['Scanner Finding'] },
+      description: 'CloudWatch: send scanner findings and heartbeats to the remediator',
+      eventPattern: { source: ['cloudwatch.scanner'], detailType: ['Scanner Finding', 'Scanner Heartbeat'] },
       targets: [new targets.LambdaFunction(this.remediator, { deadLetterQueue: dlq, retryAttempts: 2 })],
     });
 

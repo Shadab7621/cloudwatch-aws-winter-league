@@ -1,6 +1,9 @@
 // Pure logic for the remediator, kept free of AWS calls so it can be unit tested.
 
-export type RuleKind = 's3-public' | 'ssh-open';
+export type RuleKind = 's3-public' | 'ssh-open' | 'ports-open' | 'dynamodb-pitr';
+export const RULE_KINDS: RuleKind[] = ['s3-public', 'ssh-open', 'ports-open', 'dynamodb-pitr'];
+/** Kinds that have no AWS Config rule, so the remediator re-reads the resource itself to verify the fix. */
+export const RECHECK_KINDS: RuleKind[] = ['ports-open', 'dynamodb-pitr'];
 
 export interface ComplianceEvent {
   eventId: string;
@@ -35,7 +38,7 @@ export function parseComplianceEvent(evt: any): ComplianceEvent {
       resourceType: d.resourceType ?? '',
       resourceId: d.resourceId ?? '',
       ruleName: 'scanner',
-      kind: d.kind === 's3-public' || d.kind === 'ssh-open' ? d.kind : null,
+      kind: RULE_KINDS.includes(d.kind) ? d.kind : null,
       compliance: 'NON_COMPLIANT',
       annotation: d.annotation ?? '',
       recordedTime: evt?.time ?? new Date().toISOString(),
@@ -96,6 +99,28 @@ export function portOffenders(perms: IpPermission[], port: number): IpPermission
 }
 
 export const sshOffenders = (perms: IpPermission[]) => portOffenders(perms, 22);
+
+/** Remote-access and database ports that must never face the whole internet (SSH has its own check). */
+export const RISKY_PORTS: { port: number; label: string }[] = [
+  { port: 3389, label: 'RDP' },
+  { port: 3306, label: 'MySQL' },
+  { port: 5432, label: 'PostgreSQL' },
+  { port: 1433, label: 'SQL Server' },
+  { port: 27017, label: 'MongoDB' },
+  { port: 6379, label: 'Redis' },
+];
+
+/** World-open rule pieces that expose any risky port, each piece once, plus the ports they expose. */
+export function riskyPortOffenders(perms: IpPermission[]): { offenders: IpPermission[]; ports: string[] } {
+  const unique = new Map<string, IpPermission>();
+  const ports: string[] = [];
+  for (const { port, label } of RISKY_PORTS) {
+    const hit = portOffenders(perms, port);
+    if (hit.length) ports.push(`${label} ${port}`);
+    for (const h of hit) unique.set(JSON.stringify(h), h);
+  }
+  return { offenders: [...unique.values()], ports };
+}
 
 /** Short human text for the audit log, e.g. "tcp 22 from 0.0.0.0/0". */
 export function describeOffenders(offenders: IpPermission[]): string {

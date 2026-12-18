@@ -12,6 +12,29 @@ export function kpis(stats, demo) {
   set('left', demo.enabled ? String(demo.remainingToday) : 'Off');
 }
 
+/* ---------- last scan line ---------- */
+let scanBase = null, scanTick = null;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const span = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} min` : `${s} s`; };
+function drawScan() {
+  const line = $('#scanline'), text = $('#scan-text');
+  if (!line || !scanBase) return;
+  const age = scanBase.ageMs + (Date.now() - scanBase.at), s = scanBase.scan;
+  const stale = age > 90000;
+  line.dataset.state = stale ? 'stale' : 'ok';
+  text.textContent = stale
+    ? `No scan result for ${span(age)}. The scanner may be paused.`
+    : `Scanning every 15 s · last scan ${age < 2000 ? 'just now' : `${span(age)} ago`} · ${plural(s.buckets, 'bucket')}, ${plural(s.groups, 'security group')} and ${plural(s.tables, 'table')} checked`;
+}
+export function scanLine(scan) {
+  const line = $('#scanline'), text = $('#scan-text');
+  if (!line) return;
+  if (!scan) { line.dataset.state = 'wait'; text.textContent = 'Waiting for the first scan result…'; scanBase = null; return; }
+  scanBase = { ageMs: scan.ageMs, at: Date.now(), scan };
+  drawScan();
+  if (!scanTick) scanTick = setInterval(drawScan, 1000);
+}
+
 /* ---------- region cards ---------- */
 export function regions(stats, events, generatedAt) {
   const last = {};

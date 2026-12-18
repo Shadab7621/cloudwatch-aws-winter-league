@@ -17,6 +17,7 @@ function say(text, tone) { hint.textContent = text; if (tone) hint.dataset.tone 
 function applyShared(data) {
   lastData = data;
   view.kpis(data.stats, data.demo);
+  view.scanLine(data.scan);
   view.regions(data.stats, data.events, data.generatedAt);
   view.timeline(data.events);
   const f = data.events.find((e) => e.status === 'FIXED' && e.demo);
@@ -84,7 +85,7 @@ form.addEventListener('submit', async (ev) => {
     if (r.status === 201 && r.body) {
       current = { resourceId: r.body.resourceId, region: payload.region, type: payload.type, exempt: payload.exempt, createdAtMs: Date.parse(r.body.createdAt) || Date.now() };
       incident.save(current);
-      say('Created. Watch the diagram: detection takes about one to three minutes.', 'ok');
+      say('Created. Watch the diagram: detection usually takes seconds.', 'ok');
       stage.track(current, []);
       setPill('busy', 'Tracking your violation');
       $('#live').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });

@@ -29,7 +29,8 @@ export function lines(v) {
   if (v == null) return '—';
   return Array.isArray(v) ? (v.length ? v.join('\n') : '—') : String(v);
 }
-export const TYPE_LABEL = { 'AWS::S3::Bucket': 'S3 bucket', 'AWS::EC2::SecurityGroup': 'Security group' };
+export const TYPE_LABEL = { 'AWS::S3::Bucket': 'S3 bucket', 'AWS::EC2::SecurityGroup': 'Security group', 'AWS::DynamoDB::Table': 'DynamoDB table' };
+export const KIND_LABEL = { 's3-public': 'Public S3 bucket', 'ssh-open': 'SSH open to the internet', 'ports-open': 'Database or RDP port open', 'dynamodb-pitr': 'Table backups off' };
 export function el(tag, cls, text) {
   const n = document.createElement(tag);
   if (cls) n.className = cls;

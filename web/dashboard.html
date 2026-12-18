@@ -34,6 +34,7 @@
   <div class="wrap">
     <h1 id="dash-title" class="h1-sm enter">Live dashboard</h1>
     <p class="lede enter">Trigger a safe test violation, then follow it through detection, the automatic fix and the check afterwards.</p>
+    <p class="scanline enter" id="scanline" data-state="wait"><span class="scan-dot" aria-hidden="true"></span><span id="scan-text">Waiting for the first scan result…</span></p>
     <form class="launcher launcher-bar enter" id="launcher" novalidate>
       <label class="field"><span>Region</span>
         <select id="f-region" name="region">
@@ -45,6 +46,8 @@
         <select id="f-type" name="type">
           <option value="s3-public">S3 bucket made public</option>
           <option value="ssh-open">SSH open to the internet</option>
+          <option value="ports-open">Database or RDP port open to the internet</option>
+          <option value="dynamodb-pitr">DynamoDB table without backups</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" id="f-exempt" name="exempt"><span>Mark as exempt</span></label>
@@ -76,7 +79,7 @@
               <text class="s" x="97" y="112" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="us"><rect x="184" y="48" width="146" height="76" rx="8"/>
               <text class="t" x="257" y="80" text-anchor="middle">Scanner + Config</text>
-              <text class="s" x="257" y="98" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="98" text-anchor="middle">scans every 15 s,</text>
               <text class="s" x="257" y="112" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="86" x2="182" y2="86" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="us"><rect x="40" y="26" width="86" height="20" rx="10"/><text x="83" y="40" text-anchor="middle">exempt</text></g>
@@ -92,7 +95,7 @@
               <text class="s" x="97" y="320" text-anchor="middle">security group</text></g>
             <g class="node cfg" data-r="eu"><rect x="184" y="256" width="146" height="76" rx="8"/>
               <text class="t" x="257" y="288" text-anchor="middle">Scanner + Config</text>
-              <text class="s" x="257" y="306" text-anchor="middle">scans every minute,</text>
+              <text class="s" x="257" y="306" text-anchor="middle">scans every 15 s,</text>
               <text class="s" x="257" y="320" text-anchor="middle">Config confirms later</text></g>
             <line class="ln" x1="162" y1="294" x2="182" y2="294" marker-end="url(#ah)"/>
             <g class="badge-skip" data-r="eu"><rect x="40" y="234" width="86" height="20" rx="10"/><text x="83" y="248" text-anchor="middle">exempt</text></g>
@@ -144,14 +147,14 @@
       <div class="stage-foot">
         <ol class="stepper" id="stepper" data-progress="0" aria-label="Progress of your violation">
           <li data-s="created"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation created</span><span class="meta" data-meta="created">Waiting for your press</span></li>
-          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation detected</span><span class="meta" data-meta="detected">Usually under a minute</span></li>
+          <li data-s="detected"><span class="mark" aria-hidden="true"></span><span class="lbl">Violation detected</span><span class="meta" data-meta="detected">Usually within seconds</span></li>
           <li data-s="fixed"><span class="mark" aria-hidden="true"></span><span class="lbl" data-lbl="fixed">Fixed automatically</span><span class="meta" data-meta="fixed">Takes seconds</span></li>
-          <li data-s="verified"><span class="mark" aria-hidden="true"></span><span class="lbl">Verified compliant</span><span class="meta" data-meta="verified">AWS Config re-checks on its own</span></li>
+          <li data-s="verified"><span class="mark" aria-hidden="true"></span><span class="lbl">Verified compliant</span><span class="meta" data-meta="verified">Checked again afterwards</span></li>
         </ol>
         <div class="stage-side">
           <p class="timer" aria-hidden="true"><span id="elapsed">0:00</span></p>
           <p class="timer-cap" aria-hidden="true">Time to fix, button to fixed</p>
-          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection takes up to a minute.</p>
+          <p class="stage-note" id="stage-note" role="status" aria-live="polite">Press the button to start. Detection usually takes seconds.</p>
         </div>
       </div>
     </div>
@@ -164,7 +167,7 @@
       <div class="kpi"><dt>Violations fixed</dt><dd data-kpi="fixed">—</dd></div>
       <div class="kpi"><dt>Detected to fixed</dt><dd data-kpi="fix">—</dd><p class="kpi-sub">median</p></div>
       <div class="kpi"><dt>Button to fixed</dt><dd data-kpi="e2e">—</dd><p class="kpi-sub">median</p></div>
-      <div class="kpi"><dt>Confirmed by Config</dt><dd data-kpi="verified">—</dd></div>
+      <div class="kpi"><dt>Fixes verified</dt><dd data-kpi="verified">—</dd></div>
       <div class="kpi"><dt>Demo presses left today</dt><dd data-kpi="left">—</dd></div>
     </dl>
   </div>
@@ -172,7 +175,7 @@
 <section class="regions" aria-labelledby="regions-title">
   <div class="wrap">
     <h2 id="regions-title">Three regions, one hub</h2>
-    <p class="section-lede">Both spokes watch the same two rules and send every finding to the hub in Mumbai, where the fix is decided.</p>
+    <p class="section-lede">Both spokes watch the same four checks and send every finding to the hub in Mumbai, where the fix is decided.</p>
     <div class="region-grid" id="region-grid">
       <article class="rcard" data-region="ap-south-1">
         <header><h3>ap-south-1</h3><p class="role">Hub · Mumbai</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
@@ -181,12 +184,12 @@
       </article>
       <article class="rcard" data-region="us-east-1">
         <header><h3>us-east-1</h3><p class="role">Spoke · N. Virginia</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
-        <p class="rbody">Watches S3 public access and open SSH.</p>
+        <p class="rbody">Watches S3 public access, open SSH, open database and RDP ports, and DynamoDB backups.</p>
         <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
       </article>
       <article class="rcard" data-region="eu-west-1">
         <header><h3>eu-west-1</h3><p class="role">Spoke · Ireland</p><p class="state" data-state><span class="dotl" aria-hidden="true"></span><span data-state-text>Checking…</span></p></header>
-        <p class="rbody">Watches S3 public access and open SSH.</p>
+        <p class="rbody">Watches S3 public access, open SSH, open database and RDP ports, and DynamoDB backups.</p>
         <dl class="rstats"><div><dt>Detected / fixed</dt><dd data-r-count>—</dd></div><div><dt>Last activity</dt><dd data-r-last>—</dd></div></dl>
       </article>
     </div>
@@ -207,7 +210,7 @@
       </div>
     </div>
     <ol class="incidents" id="incidents" aria-live="off"></ol>
-    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within a minute or two.</p>
+    <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within moments.</p>
     <p class="empty" id="incidents-none" hidden>No incidents match this filter.</p>
   </div>
 </section>

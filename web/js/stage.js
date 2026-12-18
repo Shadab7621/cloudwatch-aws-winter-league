@@ -1,4 +1,6 @@
 import { clock, ms, lines } from './format.js';
+
+const CREATED = { 's3-public': 'Public bucket', 'ssh-open': 'Open SSH rule', 'ports-open': 'Open RDP rule', 'dynamodb-pitr': 'Table with backups off' };
 import { SLOW_AFTER_MS } from './config.js';
 import { summarize } from './incident.js';
 
@@ -16,12 +18,12 @@ export function idle(lastDemo) {
   stage.dataset.step = 'idle'; stage.dataset.region = 'none';
   stepper.querySelectorAll('li').forEach((li) => setStep(li, 'todo'));
   label('fixed', 'Fixed automatically');
-  meta('created', 'Waiting for your press'); meta('detected', 'Usually under a minute');
-  meta('fixed', 'Takes seconds'); meta('verified', 'AWS Config re-checks on its own');
+  meta('created', 'Waiting for your press'); meta('detected', 'Usually within seconds');
+  meta('fixed', 'Takes seconds'); meta('verified', 'Checked again afterwards');
   elapsed.textContent = '0:00';
   note.textContent = lastDemo
     ? `Last demo: fixed ${ms(lastDemo.fixMs)} after detection, ${ms(lastDemo.e2eMs)} from button to fixed.`
-    : 'Press the button to start. Detection takes up to a minute.';
+    : 'Press the button to start. Detection usually takes seconds.';
   stop();
 }
 
@@ -34,13 +36,15 @@ export function track(inc, rows, now = Date.now()) {
   const li = {}; stepper.querySelectorAll('li').forEach((n) => { li[n.dataset.s] = n; });
   const idx = ORDER.indexOf(s.step);
   ORDER.forEach((k, i) => setStep(li[k], s.step === 'verified' || i < idx ? 'done' : i === idx ? 'now' : 'todo'));
-  meta('created', `${inc.type === 's3-public' ? 'Public bucket' : 'Open SSH rule'} in ${inc.region}`);
+  meta('created', `${CREATED[inc.type] || 'Violation'} in ${inc.region}`);
   const late = now - inc.createdAtMs > SLOW_AFTER_MS;
+  // S3 and SSH fixes are confirmed by AWS Config. The other checks have no Config rule, so the engine re-reads the resource itself.
+  const viaConfig = !['ports-open', 'dynamodb-pitr'].includes(inc.type);
   const flagged = s.detected && s.detected.source === 'scanner' ? 'Scanner flagged it' : 'Config flagged it';
 
   if (s.step === 'created') {
-    meta('detected', late ? 'Taking longer than usual' : 'Usually under a minute');
-    note.textContent = late ? 'Taking longer than usual. The page keeps watching.' : 'The scanner checks every minute, so this usually takes under a minute.';
+    meta('detected', late ? 'Taking longer than usual' : 'Usually within seconds');
+    note.textContent = late ? 'Taking longer than usual. The page keeps watching.' : 'The scanner checks every 15 seconds, so this usually takes seconds.';
   }
   if (s.step === 'detected') {
     setStep(li.created, 'done'); setStep(li.detected, 'done'); setStep(li.fixed, 'now');
@@ -50,12 +54,12 @@ export function track(inc, rows, now = Date.now()) {
   if (s.fixed) {
     setStep(li.fixed, s.step === 'verified' ? 'done' : 'done');
     meta('detected', flagged); meta('fixed', `Fixed in ${ms(s.fixed.fixMs)}`);
-    if (s.step === 'fixed') { setStep(li.verified, 'now'); meta('verified', "Waiting for AWS Config's own re-check, not timed"); }
+    if (s.step === 'fixed') { setStep(li.verified, 'now'); meta('verified', viaConfig ? "Waiting for AWS Config's own re-check, not timed" : 'Re-reading the resource'); }
   }
-  if (s.step === 'fixed') note.textContent = `Fixed in ${ms(s.fixed.e2eMs)}. Before: ${lines(s.fixed.before).split('\n')[0]}. Now: ${lines(s.fixed.after).split('\n')[0]}. AWS Config will confirm separately.`;
+  if (s.step === 'fixed') note.textContent = `Fixed in ${ms(s.fixed.e2eMs)}. Before: ${lines(s.fixed.before).split('\n')[0]}. Now: ${lines(s.fixed.after).split('\n')[0]}. ${viaConfig ? 'AWS Config will confirm separately.' : 'Re-reading it to confirm.'}`;
   if (s.step === 'verified') {
-    meta('verified', 'AWS Config confirmed it, not timed');
-    note.textContent = `Done. Button to fixed took ${ms(s.fixed && s.fixed.e2eMs)}, and AWS Config has confirmed it.`;
+    meta('verified', viaConfig ? 'AWS Config confirmed it, not timed' : 'Re-read after the fix: compliant');
+    note.textContent = `Done. Button to fixed took ${ms(s.fixed && s.fixed.e2eMs)}, and ${viaConfig ? 'AWS Config has confirmed it' : 'a re-read confirmed it'}.`;
   }
   if (s.step === 'skipped') {
     setStep(li.detected, 'done'); setStep(li.fixed, 'skip'); setStep(li.verified, 'todo');
