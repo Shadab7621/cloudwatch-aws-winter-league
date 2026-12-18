@@ -431,3 +431,13 @@ section h2{font:500 clamp(32px,3.6vw,44px)/1.1 var(--serif);color:var(--ink)}
 .scanline[data-state="ok"] .scan-dot{background:var(--green);animation:pulse 2.4s ease-out infinite}
 .scanline[data-state="stale"] .scan-dot{background:var(--amber)}
 .scanline[data-state="stale"]{color:var(--amber-t)}
+
+/* ---------- plain-English line and downloads ---------- */
+.plain{margin-bottom:14px;max-width:62ch;font:400 15px/1.55 var(--sans);color:var(--on-dark)}
+.plain b{font-weight:600}
+.dl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:20px 0 4px}
+.dl-btn{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--dark-line);background:transparent;color:var(--on-dark);font:500 14px var(--sans);cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.dl-btn:hover{border-color:var(--on-dark-mut);transform:translateY(-1px)}
+.dl-btn:active{transform:scale(.96)}
+.dl-note{font-size:13px;color:var(--on-dark-mut)}
+@media (prefers-reduced-motion:reduce){.dl-btn:hover{transform:none}}

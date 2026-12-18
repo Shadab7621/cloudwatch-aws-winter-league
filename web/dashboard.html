@@ -209,6 +209,11 @@
         <button class="chip" type="button" data-filter="failed" aria-pressed="false">Failed</button>
       </div>
     </div>
+    <div class="dl" role="group" aria-label="Download the audit trail">
+      <button class="dl-btn" id="dl-csv" type="button">Download CSV</button>
+      <button class="dl-btn" id="dl-json" type="button">Download JSON</button>
+      <span class="dl-note">The newest rows loaded on this page.</span>
+    </div>
     <ol class="incidents" id="incidents" aria-live="off"></ol>
     <p class="empty" id="incidents-empty" hidden>Nothing here yet. Trigger a violation above and it appears in this list within moments.</p>
     <p class="empty" id="incidents-none" hidden>No incidents match this filter.</p>

@@ -1,4 +1,6 @@
 import { ms, ago, hhmm, lines, el, TYPE_LABEL } from './format.js';
+import { plain } from './plain.js';
+import { toCsv, toJson, stamp, download } from './export.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -104,6 +106,8 @@ function row(g) {
   btn.append(pips, el('span', 'chev'));
   btn.lastChild.setAttribute('aria-hidden', 'true');
 
+  const why = el('p', 'plain');
+  why.append(el('b', '', 'In plain English: '), plain(ref.rule, outcome(g), g.s.SKIPPED && g.s.SKIPPED.message));
   const ba = el('div', 'ba');
   const b1 = el('div'), b2 = el('div');
   b1.append(el('h4', '', 'Before'), el('p', '', lines(fixed ? fixed.before : g.s.DETECTED && g.s.DETECTED.message)));
@@ -115,7 +119,7 @@ function row(g) {
   t('Fix took', fixed && fixed.fixMs != null ? ms(fixed.fixMs) : null);
   t('Button to fixed', fixed && fixed.e2eMs != null ? ms(fixed.e2eMs) : null);
   t('Verified after', g.s.VERIFIED && g.s.VERIFIED.verifyMs != null ? ms(g.s.VERIFIED.verifyMs) : null);
-  body.append(ba, tl);
+  body.append(why, ba, tl);
   btn.addEventListener('click', () => {
     const nowOpen = btn.getAttribute('aria-expanded') !== 'true';
     btn.setAttribute('aria-expanded', String(nowOpen)); body.hidden = !nowOpen;
@@ -136,6 +140,13 @@ export function timeline(events) {
   list.replaceChildren(...shown.map(row));
   groups.forEach((g) => seen.add(g.id));
   firstRender = false;
+}
+
+/** Download the rows currently loaded (the newest ones the API returns), as a spreadsheet or as JSON. */
+export function initExport() {
+  const csv = $('#dl-csv'), json = $('#dl-json');
+  if (csv) csv.addEventListener('click', () => download(`cloudwatch-audit-${stamp()}.csv`, toCsv(lastEvents), 'text/csv;charset=utf-8'));
+  if (json) json.addEventListener('click', () => download(`cloudwatch-audit-${stamp()}.json`, toJson(lastEvents), 'application/json'));
 }
 
 export function initFilters() {

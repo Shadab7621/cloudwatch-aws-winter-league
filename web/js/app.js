@@ -110,6 +110,7 @@ form.addEventListener('submit', async (ev) => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { pollShared(); if (current && !current.finished) pollMine(); } });
 
 view.initFilters();
+view.initExport();
 stage.idle(null);
 if (current) { stage.track(current, []); if (!current.finished) schedule(pollMine, 500); else schedule(pollMine, 500); }
 pollShared();
