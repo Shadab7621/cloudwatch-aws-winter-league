@@ -70,7 +70,7 @@ function startCooldown(sec) {
 const REASONS = {
   quota: 'The overall demo limit has been reached.',
   daily: 'The daily demo limit has been reached. Try again tomorrow.',
-  visitor: 'You have used your presses for today.',
+  visitor: 'Limit per visitor: one press a minute and 8 a day. Wait a minute, or try again tomorrow (the day resets at 5:30 AM IST).',
   cooldown: 'Another visitor just pressed the button. Try again in a few seconds.',
   disabled: 'The demo is switched off for now.',
 };
