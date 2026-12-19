@@ -4,6 +4,8 @@ CloudWatch finds risky changes in an AWS account, reverts them automatically, an
 
 Live demo: https://dbbgs3aboc0ts.cloudfront.net (press "Trigger a live violation" on the dashboard and watch it get detected and fixed).
 
+Article: https://builder.aws.com/content/3NgXqU1wXPDDHPa1Nu7Vnm6eRd8/i-built-a-cloud-guard-that-finds-and-fixes-risky-aws-changes-in-about-15-seconds
+
 This is a student project and is not affiliated with Amazon CloudWatch. The name is just the name we gave it.
 
 ## What it does
