@@ -78,7 +78,7 @@ footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size
   <div class="wrap">
     <figure class="figure">
       <div class="scroll">
-      <svg viewBox="0 0 1180 560" role="img" aria-label="Architecture: two spoke regions detect changes with a fast EventBridge path and AWS Config rules, forward events to a central bus in ap-south-1, a remediator Lambda reverts the change and writes an audit record to DynamoDB, and a CloudFront dashboard reads it through an HTTP API.">
+      <svg viewBox="0 0 1180 560" role="img" aria-label="Architecture: two spoke regions detect changes with a 15-second scanner Lambda and AWS Config rules, forward events to a central bus in ap-south-1, a remediator Lambda reverts the change and writes an audit record to DynamoDB, and a CloudFront dashboard reads it through an HTTP API.">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#141413"/></marker>
           <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a9583e"/></marker>
@@ -89,15 +89,15 @@ footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size
         <rect class="region" x="20" y="40" width="300" height="190" rx="12"/>
         <text class="rl" x="36" y="64">us-east-1 · spoke</text>
         <rect class="chip" x="36" y="76" width="130" height="76" rx="8"/>
-        <text class="t" x="101" y="102" text-anchor="middle">Fast path</text>
-        <text class="s" x="101" y="120" text-anchor="middle">EventBridge on</text>
-        <text class="s" x="101" y="134" text-anchor="middle">CloudTrail · seconds</text>
+        <text class="t" x="101" y="102" text-anchor="middle">Scanner Lambda</text>
+        <text class="s" x="101" y="120" text-anchor="middle">every 15 s · 4 checks</text>
+        <text class="s" x="101" y="134" text-anchor="middle">detects in seconds</text>
         <rect class="chip" x="174" y="76" width="130" height="76" rx="8"/>
         <text class="t" x="239" y="102" text-anchor="middle">AWS Config rules</text>
-        <text class="s" x="239" y="120" text-anchor="middle">3 rules · compliance</text>
-        <text class="s" x="239" y="134" text-anchor="middle">record · minutes</text>
+        <text class="s" x="239" y="120" text-anchor="middle">2 rules · compliance</text>
+        <text class="s" x="239" y="134" text-anchor="middle">record · confirms later</text>
         <rect class="chip" x="36" y="186" width="268" height="34" rx="8"/>
-        <text class="t" x="170" y="208" text-anchor="middle">S3 buckets · security groups</text>
+        <text class="t" x="170" y="208" text-anchor="middle">S3 · security groups · DynamoDB</text>
         <line class="ln" x1="101" y1="186" x2="101" y2="154" marker-end="url(#ah)"/>
         <line class="ln" x1="239" y1="186" x2="239" y2="154" marker-end="url(#ah)"/>
 
@@ -105,15 +105,15 @@ footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size
         <rect class="region" x="20" y="330" width="300" height="190" rx="12"/>
         <text class="rl" x="36" y="354">eu-west-1 · spoke</text>
         <rect class="chip" x="36" y="366" width="268" height="34" rx="8"/>
-        <text class="t" x="170" y="388" text-anchor="middle">S3 buckets · security groups</text>
+        <text class="t" x="170" y="388" text-anchor="middle">S3 · security groups · DynamoDB</text>
         <rect class="chip" x="36" y="434" width="130" height="76" rx="8"/>
-        <text class="t" x="101" y="460" text-anchor="middle">Fast path</text>
-        <text class="s" x="101" y="478" text-anchor="middle">EventBridge on</text>
-        <text class="s" x="101" y="492" text-anchor="middle">CloudTrail · seconds</text>
+        <text class="t" x="101" y="460" text-anchor="middle">Scanner Lambda</text>
+        <text class="s" x="101" y="478" text-anchor="middle">every 15 s · 4 checks</text>
+        <text class="s" x="101" y="492" text-anchor="middle">detects in seconds</text>
         <rect class="chip" x="174" y="434" width="130" height="76" rx="8"/>
         <text class="t" x="239" y="460" text-anchor="middle">AWS Config rules</text>
-        <text class="s" x="239" y="478" text-anchor="middle">3 rules · compliance</text>
-        <text class="s" x="239" y="492" text-anchor="middle">record · minutes</text>
+        <text class="s" x="239" y="478" text-anchor="middle">2 rules · compliance</text>
+        <text class="s" x="239" y="492" text-anchor="middle">record · confirms later</text>
         <line class="ln" x1="101" y1="400" x2="101" y2="432" marker-end="url(#ah)"/>
         <line class="ln" x1="239" y1="400" x2="239" y2="432" marker-end="url(#ah)"/>
 
@@ -186,10 +186,10 @@ footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size
 
     <ol class="steps">
       <li data-n="1"><b>A resource drifts</b>A person, script or the demo button opens a security group to the world or makes a bucket public.</li>
-      <li data-n="2"><b>Two detectors fire</b>The fast path sees the API call in seconds. AWS Config confirms the compliance state a few minutes later and is the official record.</li>
+      <li data-n="2"><b>Two detectors fire</b>The scanner checks every 15 seconds and flags the change within seconds. AWS Config confirms the compliance state about a minute later and is the independent record.</li>
       <li data-n="3"><b>Events go to the hub</b>Each spoke region forwards its events to one central bus in ap-south-1.</li>
       <li data-n="4"><b>A rule wakes the remediator</b>Only unsafe changes match, so normal activity costs nothing.</li>
-      <li data-n="5" class="c"><b>The change is reverted</b>The Lambda calls the fix in the region it came from: block public access, revoke the open rule.</li>
+      <li data-n="5" class="c"><b>The change is reverted</b>The Lambda calls the fix in the region it came from: block public access, revoke the open rule, turn on table backups.</li>
       <li data-n="6"><b>Every step is logged</b>Detected, fixed or failed, with timestamps, so detect-to-fix time is a real measured number.</li>
       <li data-n="7"><b>The dashboard shows it live</b>The browser polls the API every few seconds and draws the timeline and per-region status.</li>
       <li data-n="8"><b>Anyone can trigger it</b>The demo button creates a safe test violation so a judge can watch it get fixed.</li>
@@ -219,7 +219,7 @@ footer{background:var(--dark);color:var(--on-dark-soft);padding:40px 0;font-size
       <h2 style="margin-top:8px">What I can and cannot promise.</h2>
       <p>I have not seen the judging criteria, so I cannot promise a win. What I can say is that the project is strong on being interactive, measurable and cheap. It will lose points if it is rushed.</p>
       <ul>
-        <li><b>Config is not instant.</b> It usually takes minutes, which is why the fast CloudTrail path exists for the live demo. This fast path is a change to the earlier plan, so tell me if you want it.</li>
+        <li><b>Config is not instant.</b> It takes about a minute, so a scanner Lambda running every 15 seconds leads detection and Config confirms afterwards. A CloudTrail-to-EventBridge route was tried first and never delivered.</li>
         <li><b>"Block" is really detect then revert.</b> A single account cannot use SCPs. The article will say so plainly.</li>
         <li><b>Presentation decides a lot.</b> A clear dashboard, a good article and a working public link on 20 Dec matter as much as the architecture.</li>
         <li><b>Scope is the risk.</b> Five days is tight. If time runs short I cut the second spoke region before I cut the dashboard.</li>

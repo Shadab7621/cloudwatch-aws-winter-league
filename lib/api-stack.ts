@@ -43,7 +43,7 @@ export class ApiStack extends cdk.Stack {
       environment: {
         TABLE_NAME: props.auditTable.tableName,
         DLQ_URL: props.dlq.queueUrl,
-        DEMO_TOTAL_LIMIT: '250',
+        DEMO_TOTAL_LIMIT: '500',
         DEMO_DAILY_LIMIT: '100',
         VISITOR_DAILY_LIMIT: '10',
         COOLDOWN_SECONDS: '10',
