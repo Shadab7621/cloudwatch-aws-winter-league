@@ -1,7 +1,7 @@
 // One plain sentence per audit row, so a reader who is not a cloud engineer still knows what happened.
 const KINDS = {
   's3-public': {
-    risk: 'Anyone on the internet could have been able to read what is stored in this bucket.',
+    risk: 'Anyone on the internet could have read what is stored in this bucket.',
     fix: 'Public access is now blocked, so only people you allow can reach it.',
   },
   'ssh-open': {
